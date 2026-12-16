@@ -6,13 +6,156 @@
 //
 
 import SwiftUI
+import SwiftData
 
 struct SavedColorsView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query private var colors: [SavedColor]
+    
+    @Binding var r: Double
+    @Binding var g: Double
+    @Binding var b: Double
+    
+    @State private var selectedColor: SavedColor?
+    @State private var selectedDetent: PresentationDetent = .medium
+
     var body: some View {
-        Text(/*@START_MENU_TOKEN@*/"Hello, World!"/*@END_MENU_TOKEN@*/)
+        List {
+            ForEach(colors) { saved in
+                Button {
+                    // 2. Assign the tapped item to trigger the sheet
+                    selectedColor = saved
+                } label: {
+                    HStack {
+                        Circle()
+                            .fill(Color(.displayP3, red: saved.red, green: saved.green, blue: saved.blue))
+                            .frame(width: 16, height: 16)
+                        
+                        Text(singleLinePreview(for: saved.note))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        
+                        Spacer()
+                        
+                        Image(systemName: "chevron.forward")
+                            .opacity(0.5)
+                    }
+                    // Ensures the entire row area is tappable, not just the text/icon
+                    .contentShape(Rectangle())
+                }
+                // Keeps the text from turning default button-blue
+                .buttonStyle(.plain)
+            }
+            .onDelete(perform: deleteTask)
+        }
+        .backgroundStyle(Color.white)
+        .sheet(item: $selectedColor, onDismiss: {
+            // Reset back to .medium so the next tap always opens at half-height
+            selectedDetent = .medium
+        }) { color in
+            ColorDetailView(
+                savedColor: color,
+                isExpanded: selectedDetent == .large || selectedDetent == .fraction(0.75)
+            )
+            .presentationDetents([.medium, .large], selection: $selectedDetent)
+        }
+    }
+    
+    private func deleteTask(at offsets: IndexSet) {
+        for index in offsets {
+            modelContext.delete(colors[index])
+        }
     }
 }
 
-#Preview {
-    SavedColorsView()
+struct ColorDetailView: View {
+    @Bindable var savedColor: SavedColor
+    let isExpanded: Bool
+
+    @State private var isEditing = false
+    @FocusState private var isNoteFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 20) {
+            RoundedRectangle(cornerRadius: 32, style: .continuous)
+                .fill(Color(.displayP3, red: savedColor.red, green: savedColor.green, blue: savedColor.blue))
+                .aspectRatio(1, contentMode: .fit)
+                .padding(.horizontal)
+                .padding(.top)
+
+            HStack {
+                Text(String(format: "%.3f", savedColor.red))
+                Spacer()
+                Text(String(format: "%.3f", savedColor.green))
+                Spacer()
+                Text(String(format: "%.3f", savedColor.blue))
+            }
+            .font(.system(size: 15, weight: .semibold, design: .monospaced))
+            .padding(.horizontal, 48)
+
+            if isExpanded {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Note")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+
+                        Spacer()
+
+                        Button(isEditing ? "Done" : "Edit") {
+                            isEditing.toggle()
+                        }
+                        .font(.subheadline.weight(.medium))
+                    }
+
+                    // Single element: plain style + matching typography so layout never shifts
+                    TextField("No note", text: $savedColor.note, axis: .vertical)
+                        .textFieldStyle(.plain)
+                        .font(.body)
+                        .foregroundStyle(
+                            savedColor.note.isEmpty && !isEditing ? .secondary : .primary
+                        )
+                        .focused($isNoteFocused)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 32)
+                .padding(.top, 8)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+
+            Spacer(minLength: 0)
+        }
+        .animation(.easeInOut(duration: 0.2), value: isExpanded)
+        .onChange(of: isEditing) { _, editing in
+            isNoteFocused = editing
+        }
+        .onChange(of: isNoteFocused) { _, focused in
+            isEditing = focused
+        }
+        .onChange(of: isExpanded) { _, expanded in
+            if !expanded {
+                isEditing = false
+                isNoteFocused = false
+            }
+        }
+    }
 }
+
+private func singleLinePreview(for note: String) -> String {
+    let cleaned = note
+        .components(separatedBy: .newlines)
+        .map { $0.trimmingCharacters(in: .whitespaces) }
+        .filter { !$0.isEmpty }
+        .joined(separator: " ")
+
+    return cleaned.isEmpty ? "No note" : cleaned
+}
+
+
+
+#Preview {
+    ContentView(r: .constant(1.0), g: .constant(0.8), b: .constant(0.0))
+        .modelContainer(for: SavedColor.self, inMemory: true)
+}
+

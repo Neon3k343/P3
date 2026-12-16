@@ -1,15 +1,19 @@
 import SwiftUI
+import SwiftData
 
 // MARK: - Main View
 struct P3View: View {
-    @State private var isiOS26: Bool = false
-    @State private var showList: Bool = false
-    
+    @Environment(\.modelContext) private var modelContext
     @FocusState.Binding var isInputFocused: Bool
     @Binding var isFullScreen: Bool
+    
     @Binding var r: Double
     @Binding var g: Double
     @Binding var b: Double
+    
+    @State private var isiOS26: Bool = false
+    @State private var showList: Bool = false
+//    @State private var backgroundColor: Color = Color(.displayP3, red: r, green: g, blue: b, opacity: 1.0)
 
     private var p3Color: Color {
         Color(.displayP3, red: r, green: g, blue: b, opacity: 1.0)
@@ -44,7 +48,36 @@ struct P3View: View {
             
             if !isFullScreen {
                 VStack(spacing: 16) {
+                    
                     Spacer()
+                    
+                    HStack(){
+                        Button(){
+                            modelContext.insert(
+                                SavedColor(red: r, green: g, blue: b, note: "")
+                            )
+                            print(r, g, b, "\n")
+                        } label: {
+                            Image(systemName: "plus.circle")
+                                .foregroundStyle(Color(.displayP3, red: r, green: g, blue: b, opacity: 1.0).contrasting())
+                                .font(.system(size: 24))
+                                .opacity((Color(.displayP3, red: r, green: g, blue: b, opacity: 1.0).contrasting() == .black) ? 0.5 : 1.0)
+                        }   .padding(.horizontal)
+                            .contentShape(Rectangle())
+                        
+                        Spacer()
+                        
+                        Button(){
+                            showList.toggle()
+                        } label: {
+                            Image(systemName: "paintpalette")
+                                .foregroundStyle(Color(.displayP3, red: r, green: g, blue: b, opacity: 1.0).contrasting())
+                                .font(.system(size: 24))
+                                .opacity((Color(.displayP3, red: r, green: g, blue: b, opacity: 1.0).contrasting() == .black) ? 0.5 : 1.0)
+                        }   .padding(.horizontal)
+                            .contentShape(Rectangle())
+                    }
+                    
                     NativeColorRow(value: $r, isFocused: $isInputFocused)
                     NativeColorRow(value: $g, isFocused: $isInputFocused)
                     NativeColorRow(value: $b, isFocused: $isInputFocused)
@@ -60,7 +93,7 @@ struct P3View: View {
                 .frame(maxWidth: 400, maxHeight: .infinity)
             }
         }.sheet(isPresented: $showList) {
-            SavedColorsView()
+            SavedColorsView(r: $r, g: $g, b: $b)
             .presentationDetents([.medium, .large])
         }
         
@@ -122,4 +155,5 @@ struct NativeColorRow: View {
 
 #Preview {
     ContentView(r: .constant(1.0), g: .constant(0.8), b: .constant(0.0))
+        .modelContainer(for: SavedColor.self, inMemory: true)
 }

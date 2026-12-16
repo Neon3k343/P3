@@ -7,6 +7,7 @@
 
 import Foundation
 import SwiftUI
+import SwiftData
 
 @main struct DisplayP3PreviewApp: App {
     
@@ -22,6 +23,7 @@ import SwiftUI
         WindowGroup {
             ContentView(r: $r, g: $g, b: $b)
         }
+        .modelContainer(for: SavedColor.self)
         #if os(macOS)
         .windowStyle(.hiddenTitleBar)
         #endif

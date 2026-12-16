@@ -10,12 +10,17 @@ import Foundation
 import SwiftData
 
 @Model
-final class Reminder {
-    var name: String
-    var isCompleted = false
+final class SavedColor {
+    var id = UUID()
+    var red: Double
+    var green: Double
+    var blue: Double
+    var note: String
     
-    init(name: String, isCompleted: Bool = false) {
-        self.name = name
-        self.isCompleted = isCompleted
+    init(red: Double, green: Double, blue: Double, note: String) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+        self.note = note
     }
 }
