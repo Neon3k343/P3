@@ -10,7 +10,7 @@ import SwiftData
 
 struct SavedColorsView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query private var colors: [SavedColor]
+    @Query(sort: \SavedColor.createdAt, order: .reverse) private var colors: [SavedColor]
     
     @Binding var r: Double
     @Binding var g: Double

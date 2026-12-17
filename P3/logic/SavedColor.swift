@@ -16,7 +16,7 @@ final class SavedColor {
     var green: Double
     var blue: Double
     var note: String
-    
+    var createdAt: Date = Date()
     init(red: Double, green: Double, blue: Double, note: String) {
         self.red = red
         self.green = green
