@@ -47,40 +47,39 @@ extension Color {
 
 struct ContentView: View {
     
-    @FocusState private var isInputFocused: Bool
     @State private var isFullScreen: Bool = false
     @State var sheetDetent: PresentationDetent = .fraction(0.20)
     @State var isSavedColorsViewPresent: Bool = false
+    @FocusState private var focusedField: ColorField?
     
     @Binding var r: Double
     @Binding var g: Double
     @Binding var b: Double
     
     var body: some View {
-        if !isInputFocused {
-            P3View(isInputFocused: $isInputFocused, isFullScreen: $isFullScreen, r: $r, g: $g, b: $b)
-                .hidesTabBar(isFullScreen)
-                .sheet(isPresented: $isSavedColorsViewPresent){
-                    SavedColorsView(r: $r, g: $g, b: $b)
-                        .presentationDragIndicator(.visible)
-                        .presentationDetents([.fraction(0.45), .fraction(0.25)], selection: $sheetDetent)
-                }
-                #if os(iOS)
-                .toolbar {
-                    
-                    if #available(iOS 27.0, *) {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button("Saved Colors", systemImage: "paintpalette"){
-                                withAnimation(.easeInOut(duration: 0.25)) {
-                                    isSavedColorsViewPresent.toggle()
-                                }
+        P3View(focusedField: $focusedField, isFullScreen: $isFullScreen, r: $r, g: $g, b: $b)
+            .hidesTabBar(isFullScreen)
+            .sheet(isPresented: $isSavedColorsViewPresent){
+                SavedColorsView(r: $r, g: $g, b: $b)
+                    .presentationDragIndicator(.visible)
+                    .presentationDetents([.fraction(0.45), .fraction(0.25)], selection: $sheetDetent)
+            }
+            .statusBarHidden(true)
+#if os(iOS)
+            .toolbar {
+                
+                if #available(iOS 27.0, *) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Saved Colors", systemImage: "paintpalette"){
+                            withAnimation(.easeInOut(duration: 0.25)) {
+                                isSavedColorsViewPresent.toggle()
                             }
                         }
-                        .visibilityPriority(.high)
                     }
+                    .visibilityPriority(.high)
                 }
-                #endif
-        }
+            }
+#endif
     }
 }
 

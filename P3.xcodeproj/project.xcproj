@@ -33,6 +33,8 @@
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "P3",
+        "CODE_SIGN_IDENTITY[config=Debug][sdk=macosx*]": "Apple Development",
+        "CODE_SIGN_IDENTITY[config=Release][sdk=macosx*]": "-",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
         "DEVELOPMENT_TEAM": "3ANDQJ4D4C",
