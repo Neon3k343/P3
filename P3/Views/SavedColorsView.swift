@@ -10,7 +10,8 @@ import SwiftData
 
 struct SavedColorsView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \SavedColor.createdAt, order: .reverse) private var colors: [SavedColor]
+    @Query(sort: \SavedColor.createdAt, order: .reverse)
+    private var colors: [SavedColor]
     
     @Binding var r: Double
     @Binding var g: Double
@@ -28,20 +29,32 @@ struct SavedColorsView: View {
                 } label: {
                     HStack {
                         Circle()
-                            .fill(Color(.displayP3, red: saved.red, green: saved.green, blue: saved.blue))
+                            .fill(Color(.displayP3,
+                                        red: saved.red,
+                                        green: saved.green,
+                                        blue: saved.blue))
                             .frame(width: 16, height: 16)
-                        
-                        Text(singleLinePreview(for: saved.note))
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(singleLinePreview(for: saved.note))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+
+                            Text(saved.createdAt.formatted(
+                                date: .abbreviated,
+                                time: .shortened
+                            ))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
+
                         Spacer()
-                        
+
                         Image(systemName: "chevron.forward")
                             .opacity(0.5)
                     }
-                    // Ensures the entire row area is tappable, not just the text/icon
                     .contentShape(Rectangle())
+
                 }
                 // Keeps the text from turning default button-blue
                 .buttonStyle(.plain)

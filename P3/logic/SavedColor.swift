@@ -6,21 +6,30 @@
 //
 
 
+
 import Foundation
 import SwiftData
 
 @Model
 final class SavedColor {
     var id = UUID()
-    var red: Double
-    var green: Double
-    var blue: Double
-    var note: String
-    var createdAt: Date = Date()
-    init(red: Double, green: Double, blue: Double, note: String) {
+    var red: Double = 0.0
+    var green: Double = 0.0
+    var blue: Double = 0.0
+    var note: String = ""
+    var createdAt: Date = Date.now
+
+    init(
+        red: Double,
+        green: Double,
+        blue: Double,
+        note: String,
+        createdAt: Date = .now
+    ) {
         self.red = red
         self.green = green
         self.blue = blue
         self.note = note
+        self.createdAt = createdAt
     }
 }
