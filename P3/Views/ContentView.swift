@@ -33,9 +33,14 @@ extension Color {
         
         #if canImport(UIKit)
         // Convert SwiftUI Color to UIColor to extract RGB components
-        UIColor(self).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        guard UIColor(self).getRed(&red, green: &green, blue: &blue, alpha: &alpha) else {
+            return .white
+        }
         #else
-        NSColor(self).usingColorSpace(.sRGB)?.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        guard let converted = NSColor(self).usingColorSpace(.sRGB) else {
+            return .white
+        }
+        converted.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
         #endif
         // Standard relative luminance formula
         let luminance = (0.299 * red) + (0.587 * green) + (0.114 * blue)
@@ -48,7 +53,7 @@ extension Color {
 struct ContentView: View {
     
     @State private var isFullScreen: Bool = false
-    @State var sheetDetent: PresentationDetent = .fraction(0.20)
+    @State var sheetDetent: PresentationDetent = .fraction(0.25)
     @State var isSavedColorsViewPresent: Bool = false
     @FocusState private var focusedField: ColorField?
     
@@ -64,8 +69,8 @@ struct ContentView: View {
                     .presentationDragIndicator(.visible)
                     .presentationDetents([.fraction(0.45), .fraction(0.25)], selection: $sheetDetent)
             }
-            .statusBarHidden(true)
 #if os(iOS)
+            .statusBarHidden(true)
             .toolbar {
                 
                 if #available(iOS 27.0, *) {

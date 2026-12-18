@@ -1,5 +1,5 @@
 //
-//  Reminder.swift
+//  SavedColor.swift
 //  P3
 //
 //  Created by Hubert  Greszta on 04/11/2026.

@@ -6,7 +6,7 @@ enum ColorField: Hashable {
     case red, green, blue
 }
 
-enum SliderDetent: CaseIterable {
+enum SliderDetent {
     case none
     case pointOne
     case pointZeroFive
@@ -46,7 +46,6 @@ enum SliderDetent: CaseIterable {
 
 // MARK: - Main View
 struct P3View: View {
-    @Environment(\.modelContext) private var modelContext
     @FocusState.Binding var focusedField: ColorField?
     @Binding var isFullScreen: Bool
     
@@ -55,17 +54,20 @@ struct P3View: View {
     @Binding var b: Double
     
     @State private var sliderDetent: SliderDetent = .none // <-- Detent state
-    @State private var isiOS26: Bool = false
     @State private var showList: Bool = false
     @State private var isColorSaved: Bool = false
 
     private var p3Color: Color {
         Color(.displayP3, red: r, green: g, blue: b, opacity: 1.0)
     }
+    
+    private var contrastingColor: Color {
+        p3Color.contrasting()
+    }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Color(p3Color)
+            p3Color
                 .ignoresSafeArea()
                 .onTapGesture {
                     if focusedField != nil {
@@ -87,14 +89,32 @@ struct P3View: View {
                         b: b,
                         showList: $showList,
                         sliderDetent: $sliderDetent,
-                        isColorSaved: $isColorSaved
-                        
+                        isColorSaved: $isColorSaved,
+                        contrastingColor: contrastingColor
                     )
                     
                     // Pass the step down
-                    NativeColorRow(value: $r, field: .red, focusedField: $focusedField, step: sliderDetent.step)
-                    NativeColorRow(value: $g, field: .green, focusedField: $focusedField, step: sliderDetent.step)
-                    NativeColorRow(value: $b, field: .blue, focusedField: $focusedField, step: sliderDetent.step)
+                    NativeColorRow(
+                        focusedField: $focusedField,
+                        value: $r,
+                        contrastingColor: contrastingColor,
+                        field: .red,
+                        step: sliderDetent.step
+                    )
+                    NativeColorRow(
+                        focusedField: $focusedField,
+                        value: $g,
+                        contrastingColor: contrastingColor,
+                        field: .green,
+                        step: sliderDetent.step
+                    )
+                    NativeColorRow(
+                        focusedField: $focusedField,
+                        value: $b,
+                        contrastingColor: contrastingColor,
+                        field: .blue,
+                        step: sliderDetent.step
+                    )
                 }
                 #if os(iOS)
                 .padding(.horizontal, 24)
@@ -115,9 +135,6 @@ struct P3View: View {
 
 
 // MARK: - ColorControlBar
-import SwiftUI
-import SwiftData
-
 struct ColorControlBar: View {
     @Environment(\.modelContext) private var modelContext
 
@@ -128,14 +145,7 @@ struct ColorControlBar: View {
     @Binding var showList: Bool
     @Binding var sliderDetent: SliderDetent
     @Binding var isColorSaved: Bool
-
-    private var p3Color: Color {
-        Color(.displayP3, red: r, green: g, blue: b, opacity: 1.0)
-    }
-
-    private var contrastingColor: Color {
-        p3Color.contrasting()
-    }
+    let contrastingColor: Color
 
     var body: some View {
         HStack {
@@ -167,7 +177,7 @@ struct ColorControlBar: View {
             }
             .padding(-16)
             .disabled(isColorSaved)
-            .sensoryFeedback(.selection, trigger: isColorSaved) { _, newValue in
+            .selectionFeedback(trigger: isColorSaved) { _, newValue in
                 newValue
             }
 
@@ -185,7 +195,7 @@ struct ColorControlBar: View {
                     .padding(16)
             }
             .padding(-16)
-            .sensoryFeedback(.selection, trigger: sliderDetent)
+            .selectionFeedback(trigger: sliderDetent)
 
             Spacer()
 
@@ -201,7 +211,7 @@ struct ColorControlBar: View {
                     .padding(16)
             }
             .padding(-16)
-            .sensoryFeedback(.selection, trigger: showList) { _, newValue in
+            .selectionFeedback(trigger: showList) { _, newValue in
                 newValue
             }
         }
@@ -212,9 +222,12 @@ struct ColorControlBar: View {
 
 // MARK: - Slider and Input
 struct NativeColorRow: View {
-    @Binding var value: Double
-    let field: ColorField
+    
     @FocusState.Binding var focusedField: ColorField?
+    @Binding var value: Double
+    let contrastingColor: Color
+    
+    let field: ColorField
     let step: Double?
 
     // 1. Clamping for the TextField
@@ -231,8 +244,9 @@ struct NativeColorRow: View {
             get: { value },
             set: { newValue in
                 let clamped = min(max(newValue, 0.0), 1.0)
-                // Drop micro-updates if already at the boundary or value hasn't meaningfully changed
-                guard abs(value - clamped) > 0.0001 else { return }
+                let isBoundary = clamped == 0.0 || clamped == 1.0
+                // Drop micro-updates unless snapping to an exact boundary
+                guard (isBoundary && value != clamped) || abs(value - clamped) > 0.0001 else { return }
                 value = clamped
             }
         )
@@ -265,13 +279,9 @@ struct NativeColorRow: View {
             .textFieldStyle(.plain)
             .font(.system(size: 15, weight: .semibold, design: .monospaced))
             .multilineTextAlignment(.trailing)
-            .foregroundColor(.black)
+            .foregroundStyle(contrastingColor)
             .padding(.horizontal, 10)
             .frame(width: 72, height: 36)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.white.opacity(0.45))
-            )
             .focused($focusedField, equals: field)
             #if os(iOS)
             .keyboardType(.decimalPad)
@@ -279,16 +289,38 @@ struct NativeColorRow: View {
         }
         // 4. Fire sensory feedback only if not at the extreme ends
         // (the system already provides its own boundary detent, so we only handle internal steps)
-        .sensoryFeedback(trigger: value) { oldValue, newValue in
-            guard step != nil,
-                  focusedField == nil,
-                  abs(oldValue - newValue) > 0.0001,
-                  newValue > 0.0 && newValue < 1.0 // Skip boundaries to avoid doubling down on edge haptics
-            else {
-                return nil
-            }
-            return .selection
+        .selectionFeedback(trigger: value) { oldValue, newValue in
+            step != nil &&
+            focusedField == nil &&
+            abs(oldValue - newValue) > 0.0001 &&
+            newValue > 0.0 && newValue < 1.0 // Skip boundaries to avoid doubling down on edge haptics
         }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func selectionFeedback<T: Equatable>(
+        trigger: T,
+        condition: ((T, T) -> Bool)? = nil
+    ) -> some View {
+        #if os(visionOS)
+        if #available(visionOS 26.0, *) {
+            if let condition {
+                self.sensoryFeedback(.selection, trigger: trigger, condition: condition)
+            } else {
+                self.sensoryFeedback(.selection, trigger: trigger)
+            }
+        } else {
+            self
+        }
+        #else
+        if let condition {
+            self.sensoryFeedback(.selection, trigger: trigger, condition: condition)
+        } else {
+            self.sensoryFeedback(.selection, trigger: trigger)
+        }
+        #endif
     }
 }
 

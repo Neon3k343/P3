@@ -1,5 +1,5 @@
 //
-//  SwiftUIView.swift
+//  SavedColorsView.swift
 //  P3
 //
 //  Created by Hubert  Greszta on 04/11/2026.
@@ -68,7 +68,7 @@ struct SavedColorsView: View {
         }) { color in
             ColorDetailView(
                 savedColor: color,
-                isExpanded: selectedDetent == .large || selectedDetent == .fraction(0.75)
+                isExpanded: selectedDetent == .large
             )
             .presentationDetents([.medium, .large], selection: $selectedDetent)
         }
@@ -97,11 +97,11 @@ struct ColorDetailView: View {
                 .padding(.top)
 
             HStack {
-                Text(String(format: "%.3f", savedColor.red))
+                Text(formattedComponent(savedColor.red))
                 Spacer()
-                Text(String(format: "%.3f", savedColor.green))
+                Text(formattedComponent(savedColor.green))
                 Spacer()
-                Text(String(format: "%.3f", savedColor.blue))
+                Text(formattedComponent(savedColor.blue))
             }
             .font(.system(size: 15, weight: .semibold, design: .monospaced))
             .padding(.horizontal, 48)
@@ -153,6 +153,14 @@ struct ColorDetailView: View {
             }
         }
     }
+}
+
+private func formattedComponent(_ value: Double) -> String {
+    value.formatted(
+        .number
+            .locale(.autoupdatingCurrent)
+            .precision(.fractionLength(3))
+    )
 }
 
 private func singleLinePreview(for note: String) -> String {
