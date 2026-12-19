@@ -1,10 +1,21 @@
+//
+//  P3View.swift
+//  P3
+//
+//  Created by Hubert  Greszta on 04/11/2026.
+//
+
 import SwiftUI
 import SwiftData
 
-// 1. Define an enum to identify which field has focus
+// MARK: - ColorField
+
+/// Identifies which color field currently has focus
 enum ColorField: Hashable {
     case red, green, blue
 }
+
+// MARK: - SliderDetent
 
 enum SliderDetent {
     case none
@@ -44,7 +55,8 @@ enum SliderDetent {
     }
 }
 
-// MARK: - Main View
+// MARK: - P3View
+
 struct P3View: View {
     @FocusState.Binding var focusedField: ColorField?
     @Binding var isFullScreen: Bool
@@ -53,7 +65,7 @@ struct P3View: View {
     @Binding var g: Double
     @Binding var b: Double
     
-    @State private var sliderDetent: SliderDetent = .none // <-- Detent state
+    @State private var sliderDetent: SliderDetent = .none
     @State private var showList: Bool = false
     @State private var isColorSaved: Bool = false
 
@@ -93,7 +105,6 @@ struct P3View: View {
                         contrastingColor: contrastingColor
                     )
                     
-                    // Pass the step down
                     NativeColorRow(
                         focusedField: $focusedField,
                         value: $r,
@@ -101,6 +112,7 @@ struct P3View: View {
                         field: .red,
                         step: sliderDetent.step
                     )
+                    
                     NativeColorRow(
                         focusedField: $focusedField,
                         value: $g,
@@ -108,6 +120,7 @@ struct P3View: View {
                         field: .green,
                         step: sliderDetent.step
                     )
+                    
                     NativeColorRow(
                         focusedField: $focusedField,
                         value: $b,
@@ -133,8 +146,8 @@ struct P3View: View {
     }
 }
 
-
 // MARK: - ColorControlBar
+
 struct ColorControlBar: View {
     @Environment(\.modelContext) private var modelContext
 
@@ -219,10 +232,9 @@ struct ColorControlBar: View {
     }
 }
 
+// MARK: - NativeColorRow
 
-// MARK: - Slider and Input
 struct NativeColorRow: View {
-    
     @FocusState.Binding var focusedField: ColorField?
     @Binding var value: Double
     let contrastingColor: Color
@@ -230,7 +242,6 @@ struct NativeColorRow: View {
     let field: ColorField
     let step: Double?
 
-    // 1. Clamping for the TextField
     private var clampedValue: Binding<Double> {
         Binding(
             get: { value },
@@ -238,7 +249,6 @@ struct NativeColorRow: View {
         )
     }
 
-    // 2. Dedicated Slider binding that filters out boundary spam
     private var sliderBinding: Binding<Double> {
         Binding(
             get: { value },
@@ -254,7 +264,6 @@ struct NativeColorRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            // 3. Providing the label closure: Text("") fixes the native Apple boundary bug
             if let step {
                 Slider(value: sliderBinding, in: 0.0...1.0, step: step) {
                     Text("Value")
@@ -287,7 +296,7 @@ struct NativeColorRow: View {
             .keyboardType(.decimalPad)
             #endif
         }
-        // 4. Fire sensory feedback only if not at the extreme ends
+        // Fire sensory feedback only if not at the extreme ends
         // (the system already provides its own boundary detent, so we only handle internal steps)
         .selectionFeedback(trigger: value) { oldValue, newValue in
             step != nil &&
@@ -297,6 +306,8 @@ struct NativeColorRow: View {
         }
     }
 }
+
+// MARK: - View Extensions
 
 private extension View {
     @ViewBuilder

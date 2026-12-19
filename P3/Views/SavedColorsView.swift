@@ -8,6 +8,8 @@
 import SwiftUI
 import SwiftData
 
+// MARK: - SavedColorsView
+
 struct SavedColorsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \SavedColor.createdAt, order: .reverse)
@@ -24,7 +26,7 @@ struct SavedColorsView: View {
         List {
             ForEach(colors) { saved in
                 Button {
-                    // 2. Assign the tapped item to trigger the sheet
+                    // Assign the tapped item to trigger the sheet
                     selectedColor = saved
                 } label: {
                     HStack {
@@ -80,6 +82,8 @@ struct SavedColorsView: View {
         }
     }
 }
+
+// MARK: - ColorDetailView
 
 struct ColorDetailView: View {
     @Bindable var savedColor: SavedColor
@@ -155,6 +159,8 @@ struct ColorDetailView: View {
     }
 }
 
+// MARK: - Helper Functions
+
 private func formattedComponent(_ value: Double) -> String {
     value.formatted(
         .number
@@ -172,8 +178,6 @@ private func singleLinePreview(for note: String) -> String {
 
     return cleaned.isEmpty ? "No note" : cleaned
 }
-
-
 
 #Preview {
     ContentView(r: .constant(1.0), g: .constant(0.8), b: .constant(0.0))

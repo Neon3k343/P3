@@ -6,8 +6,11 @@
 //
 
 #if os(macOS)
+
 import SwiftUI
 import AppKit
+
+// MARK: - FullscreenWindow
 
 final class FullscreenWindow: NSWindow {
     var onExit: (() -> Void)?
@@ -21,13 +24,18 @@ final class FullscreenWindow: NSWindow {
     }
 }
 
+// MARK: - FullscreenController
+
 @MainActor
 final class FullscreenController {
     static let shared = FullscreenController()
+    
     private var window: FullscreenWindow?
 
-    func enter<Content: View>(onExit: @escaping () -> Void,
-                              @ViewBuilder content: () -> Content) {
+    func enter<Content: View>(
+        onExit: @escaping () -> Void,
+        @ViewBuilder content: () -> Content
+    ) {
         guard window == nil,
               let screen = NSApp.keyWindow?.screen ?? NSScreen.main else { return }
 
@@ -38,6 +46,7 @@ final class FullscreenController {
             defer: false,
             screen: screen
         )
+        
         w.level = .screenSaver
         w.isOpaque = true
         w.hasShadow = false
@@ -49,8 +58,8 @@ final class FullscreenController {
                 .contentShape(Rectangle())
                 .onTapGesture { onExit() }
         )
+        
         w.setFrame(screen.frame, display: true)
-
         NSApp.presentationOptions = [.hideMenuBar, .hideDock]
         w.makeKeyAndOrderFront(nil)
         window = w
@@ -58,6 +67,7 @@ final class FullscreenController {
 
     func exit() {
         guard let w = window else { return }
+        
         NSApp.presentationOptions = []
         w.orderOut(nil)
         window = nil
