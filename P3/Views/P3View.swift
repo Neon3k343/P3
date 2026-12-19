@@ -182,11 +182,10 @@ struct ColorControlBar: View {
             } label: {
                 Image(systemName: isColorSaved ? "checkmark.circle" : "plus.circle")
                     .contentTransition(.symbolEffect(.replace))
-                    .foregroundStyle(contrastingColor)
                     .font(.system(size: 24))
-                    .opacity(contrastingColor == .black ? 0.5 : 1.0)
                     .contentShape(Rectangle())
                     .padding(16)
+                    .contrastingStyle(contrastingColor)
             }
             .padding(-16)
             .disabled(isColorSaved)
@@ -202,10 +201,9 @@ struct ColorControlBar: View {
             } label: {
                 Text(sliderDetent.label)
                     .font(.system(size: 12, weight: .bold, design: .monospaced))
-                    .foregroundStyle(contrastingColor)
-                    .opacity(contrastingColor == .black ? 0.5 : 1.0)
                     .contentShape(Rectangle())
                     .padding(16)
+                    .contrastingStyle(contrastingColor)
             }
             .padding(-16)
             .selectionFeedback(trigger: sliderDetent)
@@ -217,11 +215,10 @@ struct ColorControlBar: View {
                 showList.toggle()
             } label: {
                 Image(systemName: "paintpalette")
-                    .foregroundStyle(contrastingColor)
                     .font(.system(size: 24))
-                    .opacity(contrastingColor == .black ? 0.5 : 1.0)
                     .contentShape(Rectangle())
                     .padding(16)
+                    .contrastingStyle(contrastingColor)
             }
             .padding(-16)
             .selectionFeedback(trigger: showList) { _, newValue in
@@ -229,9 +226,6 @@ struct ColorControlBar: View {
             }
         }
         .padding(.horizontal)
-        // Smoothly cross-fade foreground color and opacity when the
-        // luminance threshold flips between black and white
-        .animation(.easeInOut(duration: 0.25), value: contrastingColor)
     }
 }
 
@@ -291,9 +285,9 @@ struct NativeColorRow: View {
             .textFieldStyle(.plain)
             .font(.system(size: 15, weight: .semibold, design: .monospaced))
             .multilineTextAlignment(.trailing)
-            .foregroundStyle(contrastingColor)
             .padding(.horizontal, 10)
             .frame(width: 72, height: 36)
+            .contrastingStyle(contrastingColor)
             .focused($focusedField, equals: field)
             #if os(iOS)
             .keyboardType(.decimalPad)
@@ -307,9 +301,6 @@ struct NativeColorRow: View {
             abs(oldValue - newValue) > 0.0001 &&
             newValue > 0.0 && newValue < 1.0 // Skip boundaries to avoid doubling down on edge haptics
         }
-        // Smoothly cross-fade foreground color and opacity when the
-        // luminance threshold flips between black and white
-        .animation(.easeInOut(duration: 0.25), value: contrastingColor)
     }
 }
 
