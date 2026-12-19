@@ -57,8 +57,8 @@ struct ContentView: View {
                                 isSavedColorsViewPresent.toggle()
                             }
                         }
-                        .visibilityPriority(.high)
                     }
+                    .visibilityPriority(.high)
                 }
             }
         #endif

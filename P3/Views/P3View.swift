@@ -229,6 +229,9 @@ struct ColorControlBar: View {
             }
         }
         .padding(.horizontal)
+        // Smoothly cross-fade foreground color and opacity when the
+        // luminance threshold flips between black and white
+        .animation(.easeInOut(duration: 0.25), value: contrastingColor)
     }
 }
 
@@ -304,6 +307,9 @@ struct NativeColorRow: View {
             abs(oldValue - newValue) > 0.0001 &&
             newValue > 0.0 && newValue < 1.0 // Skip boundaries to avoid doubling down on edge haptics
         }
+        // Smoothly cross-fade foreground color and opacity when the
+        // luminance threshold flips between black and white
+        .animation(.easeInOut(duration: 0.25), value: contrastingColor)
     }
 }
 
