@@ -38,34 +38,18 @@ struct ContentView: View {
     @Binding var r: Double
     @Binding var g: Double
     @Binding var b: Double
+    @Binding var EDR: Double
 
     var body: some View {
-        P3View(focusedField: $focusedField, isFullScreen: $isFullScreen, r: $r, g: $g, b: $b)
+        P3View(focusedField: $focusedField, isFullScreen: $isFullScreen, r: $r, g: $g, b: $b, EDR: $EDR)
             .hidesTabBar(isFullScreen)
-            .sheet(isPresented: $isSavedColorsViewPresent) {
-                SavedColorsView(r: $r, g: $g, b: $b)
-                    .presentationDragIndicator(.visible)
-                    .presentationDetents([.fraction(0.45), .fraction(0.25)], selection: $sheetDetent)
-            }
         #if os(iOS)
             .statusBarHidden(true)
-            .toolbar {
-                if #available(iOS 27.0, *) {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Saved Colors", systemImage: "paintpalette") {
-                            withAnimation(.easeInOut(duration: 0.25)) {
-                                isSavedColorsViewPresent.toggle()
-                            }
-                        }
-                    }
-                    .visibilityPriority(.high)
-                }
-            }
         #endif
     }
 }
 
 #Preview {
-    ContentView(r: .constant(1.0), g: .constant(0.8), b: .constant(0.0))
+    ContentView(r: .constant(1.0), g: .constant(0.8), b: .constant(0.0), EDR: .constant(2.0))
         .modelContainer(for: SavedColor.self, inMemory: true)
 }

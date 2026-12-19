@@ -64,13 +64,17 @@ struct P3View: View {
     @Binding var r: Double
     @Binding var g: Double
     @Binding var b: Double
+    @Binding var EDR: Double
     
     @State private var sliderDetent: SliderDetent = .none
     @State private var showList: Bool = false
     @State private var isColorSaved: Bool = false
+    @State private var isEDR: Bool = false
+    @State private var showEDRInfo: Bool = false
+    @AppStorage("edrInfoShown") private var hasShownEDRInfo: Bool = false
 
     private var p3Color: Color {
-        Color(.displayP3, red: r, green: g, blue: b, opacity: 1.0)
+        Color(edrDisplayP3: r, green: g, blue: b)
     }
     
     private var contrastingColor: Color {
@@ -93,6 +97,21 @@ struct P3View: View {
             
             if !isFullScreen {
                 VStack(spacing: 16) {
+                    
+                    TopControlBar(
+                        isEDR: $isEDR,
+                        hasShownEDRInfo: $hasShownEDRInfo,
+                        showEDRInfo: $showEDRInfo,
+                        contrastingColor: contrastingColor
+                    )
+                    #if os(iOS)
+                    .padding(.horizontal, 24)
+                    #endif
+                    #if os(macOS)
+                    .safeAreaPadding()
+                    #endif
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                    
                     Spacer()
                     
                     ColorControlBar(
@@ -108,25 +127,31 @@ struct P3View: View {
                     NativeColorRow(
                         focusedField: $focusedField,
                         value: $r,
+                        EDR: $EDR,
                         contrastingColor: contrastingColor,
                         field: .red,
-                        step: sliderDetent.step
+                        step: sliderDetent.step,
+                        isEDR: isEDR
                     )
                     
                     NativeColorRow(
                         focusedField: $focusedField,
                         value: $g,
+                        EDR: $EDR,
                         contrastingColor: contrastingColor,
                         field: .green,
-                        step: sliderDetent.step
+                        step: sliderDetent.step,
+                        isEDR: isEDR
                     )
                     
                     NativeColorRow(
                         focusedField: $focusedField,
                         value: $b,
+                        EDR: $EDR,
                         contrastingColor: contrastingColor,
                         field: .blue,
-                        step: sliderDetent.step
+                        step: sliderDetent.step,
+                        isEDR: isEDR
                     )
                 }
                 #if os(iOS)
@@ -139,13 +164,109 @@ struct P3View: View {
                 .frame(maxWidth: 400, maxHeight: .infinity)
             }
         }
+        .buttonStyle(.plain)
         .sheet(isPresented: $showList) {
-            SavedColorsView(r: $r, g: $g, b: $b)
+            SavedColorsView(r: $r, g: $g, b: $b, EDR: $EDR)
                 .presentationDetents([.medium, .large])
+        }
+        .onChange(of: isEDR) { _, enabled in
+            if enabled {
+                // Show the explainer popup the first time HDR is enabled
+                if !hasShownEDRInfo {
+                    hasShownEDRInfo = true
+                    showEDRInfo = true
+                }
+            } else {
+                // Clamp values back into SDR range when HDR is disabled
+                r = min(r, 1.0)
+                g = min(g, 1.0)
+                b = min(b, 1.0)
+            }
+        }
+        // TODO: Replace with final content
+        .alert("Extended Dynamic Range", isPresented: $showEDRInfo) {
+            if #available(iOS 26.0, *) {
+                Button("OK", role: .destructive) {
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        hasShownEDRInfo = true; showEDRInfo = false
+                    }
+                }
+            } else {
+                Button("OK", role: .cancel) {
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        hasShownEDRInfo = true; showEDRInfo = false
+                    }
+                }
+            }
+        } message: {
+            Text("Values above 1.0 exceed standard display white. Actual luminance is non-deterministic and scales dynamically. Colors may clip or shift depending on device conditions")
         }
     }
 }
 
+
+// MARK: - TopControlBar
+
+struct TopControlBar: View {
+    @Environment(\.modelContext) private var modelContext
+    
+    @Binding var isEDR: Bool
+    @Binding var hasShownEDRInfo: Bool
+    @Binding var showEDRInfo: Bool
+    let contrastingColor: Color
+    
+    var body: some View {
+        HStack {
+            
+            Spacer()
+            
+            Button{
+                if(hasShownEDRInfo == true){
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        isEDR.toggle()
+                    }
+                    print("is EDR: \(isEDR)")
+                } else {
+                    showEDRInfo = true
+                }
+            } label: {
+                Text("EDR")
+                    .font(.system(size: 16, weight: isEDR ? .bold : .regular, design: .monospaced))
+                    .overlay(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 16)
+                            .frame(height: 1.5)
+                            .scaleEffect(x: !isEDR ? 1 : 0, anchor: .leading)
+                    }
+                    .contrastingStyle(contrastingColor)
+                    .padding(16)
+                    .contentShape(Rectangle())
+                    .padding(-16)
+            }
+            .selectionFeedback(trigger: isEDR)
+            
+            if(hasShownEDRInfo == true){
+                Button{
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        hasShownEDRInfo = false
+                        isEDR = false
+                    }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 12, weight: .regular))
+                        .contrastingStyle(contrastingColor)
+                }
+                .padding(16)
+                .contentShape(Rectangle())
+                .padding(-16)
+                .padding(.horizontal, 8)
+            }
+            
+            Spacer()
+        }
+    }
+}
+
+        
 // MARK: - ColorControlBar
 
 struct ColorControlBar: View {
@@ -178,20 +299,21 @@ struct ColorControlBar: View {
                     withAnimation(.easeInOut(duration: 0.15)) {
                         isColorSaved = false
                     }
+                    
+                print("color saved:", isColorSaved ? "false" : "true")
+                
                 }
             } label: {
                 Image(systemName: isColorSaved ? "checkmark.circle" : "plus.circle")
                     .contentTransition(.symbolEffect(.replace))
-                    .font(.system(size: 24))
-                    .contentShape(Rectangle())
-                    .padding(16)
                     .contrastingStyle(contrastingColor)
+                    .font(.system(size: 24))
+                    .padding(16)
+                    .contentShape(Rectangle())
+                    .padding(-16)
             }
-            .padding(-16)
             .disabled(isColorSaved)
-            .selectionFeedback(trigger: isColorSaved) { _, newValue in
-                newValue
-            }
+            .sensoryFeedback(.success, trigger: isColorSaved)
 
             Spacer()
 
@@ -201,11 +323,11 @@ struct ColorControlBar: View {
             } label: {
                 Text(sliderDetent.label)
                     .font(.system(size: 12, weight: .bold, design: .monospaced))
-                    .contentShape(Rectangle())
-                    .padding(16)
                     .contrastingStyle(contrastingColor)
+                    .padding(16)
+                    .contentShape(Rectangle())
+                    .padding(-16)
             }
-            .padding(-16)
             .selectionFeedback(trigger: sliderDetent)
 
             Spacer()
@@ -213,14 +335,15 @@ struct ColorControlBar: View {
             // Palette Button
             Button {
                 showList.toggle()
+                print("showList: \(showList)")
             } label: {
                 Image(systemName: "paintpalette")
                     .font(.system(size: 24))
-                    .contentShape(Rectangle())
-                    .padding(16)
                     .contrastingStyle(contrastingColor)
+                    .padding(16)
+                    .contentShape(Rectangle())
+                    .padding(-16)
             }
-            .padding(-16)
             .selectionFeedback(trigger: showList) { _, newValue in
                 newValue
             }
@@ -234,15 +357,22 @@ struct ColorControlBar: View {
 struct NativeColorRow: View {
     @FocusState.Binding var focusedField: ColorField?
     @Binding var value: Double
-    let contrastingColor: Color
+    @Binding var EDR: Double
     
+    let contrastingColor: Color
     let field: ColorField
     let step: Double?
+    let isEDR: Bool
+
+    /// Maximum component value: 2.0 in HDR (EDR) mode, 1.0 in SDR
+    private var maxValue: Double {
+        isEDR ? EDR : 1.0
+    }
 
     private var clampedValue: Binding<Double> {
         Binding(
             get: { value },
-            set: { value = min(max($0, 0.0), 1.0) }
+            set: { value = min(max($0, 0.0), maxValue) }
         )
     }
 
@@ -250,8 +380,8 @@ struct NativeColorRow: View {
         Binding(
             get: { value },
             set: { newValue in
-                let clamped = min(max(newValue, 0.0), 1.0)
-                let isBoundary = clamped == 0.0 || clamped == 1.0
+                let clamped = min(max(newValue, 0.0), maxValue)
+                let isBoundary = clamped == 0.0 || clamped == maxValue
                 // Drop micro-updates unless snapping to an exact boundary
                 guard (isBoundary && value != clamped) || abs(value - clamped) > 0.0001 else { return }
                 value = clamped
@@ -262,14 +392,14 @@ struct NativeColorRow: View {
     var body: some View {
         HStack(spacing: 14) {
             if let step {
-                Slider(value: sliderBinding, in: 0.0...1.0, step: step) {
+                Slider(value: sliderBinding, in: 0.0...maxValue, step: step) {
                     Text("Value")
                 }
                 #if os(iOS)
                 .tint(Color.white)
                 #endif
             } else {
-                Slider(value: sliderBinding, in: 0.0...1.0) {
+                Slider(value: sliderBinding, in: 0.0...maxValue) {
                     Text("Value")
                 }
                 #if os(iOS)
@@ -287,7 +417,7 @@ struct NativeColorRow: View {
             .multilineTextAlignment(.trailing)
             .padding(.horizontal, 10)
             .frame(width: 72, height: 36)
-            .contrastingStyle(contrastingColor)
+            .foregroundStyle(contrastingColor)
             .focused($focusedField, equals: field)
             #if os(iOS)
             .keyboardType(.decimalPad)
@@ -299,7 +429,7 @@ struct NativeColorRow: View {
             step != nil &&
             focusedField == nil &&
             abs(oldValue - newValue) > 0.0001 &&
-            newValue > 0.0 && newValue < 1.0 // Skip boundaries to avoid doubling down on edge haptics
+            newValue > 0.0 && newValue < maxValue // Skip boundaries to avoid doubling down on edge haptics
         }
     }
 }
@@ -330,9 +460,26 @@ private extension View {
         }
         #endif
     }
+    
 }
 
+extension Text {
+    func animatableStrikethrough(
+        _ isActive: Bool,
+        lineWidth: CGFloat = 1.5
+    ) -> some View {
+        self
+            .overlay(alignment: .leading) {
+                // A plain Rectangle automatically inherits the parent's foregroundStyle
+                Rectangle()
+                    .frame(height: lineWidth)
+                    .scaleEffect(x: isActive ? 1 : 0, y: 1, anchor: .leading)
+            }
+    }
+}
+
+
 #Preview {
-    ContentView(r: .constant(1.0), g: .constant(0.8), b: .constant(0.0))
+    ContentView(r: .constant(1.0), g: .constant(0.8), b: .constant(0.0), EDR: .constant(2.0))
         .modelContainer(for: SavedColor.self, inMemory: true)
 }

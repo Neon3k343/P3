@@ -18,52 +18,66 @@ struct SavedColorsView: View {
     @Binding var r: Double
     @Binding var g: Double
     @Binding var b: Double
+    @Binding var EDR: Double
     
     @State private var selectedColor: SavedColor?
     @State private var selectedDetent: PresentationDetent = .medium
+    @State private var isCreditsLegalPresent: Bool = false
 
     var body: some View {
-        List {
-            ForEach(colors) { saved in
-                Button {
-                    // Assign the tapped item to trigger the sheet
-                    selectedColor = saved
-                } label: {
-                    HStack {
-                        Circle()
-                            .fill(Color(.displayP3,
-                                        red: saved.red,
-                                        green: saved.green,
-                                        blue: saved.blue))
-                            .frame(width: 16, height: 16)
-
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(singleLinePreview(for: saved.note))
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-
-                            Text(saved.createdAt.formatted(
-                                date: .abbreviated,
-                                time: .shortened
-                            ))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+        VStack{
+            List {
+                ForEach(colors) { saved in
+                    Button {
+                        // Assign the tapped item to trigger the sheet
+                        selectedColor = saved
+                    } label: {
+                        HStack {
+                            Circle()
+                                .fill(Color(edrDisplayP3: saved.red,
+                                            green: saved.green,
+                                            blue: saved.blue))
+                                .frame(width: 16, height: 16)
+                            
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(singleLinePreview(for: saved.note))
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                                
+                                Text(saved.createdAt.formatted(
+                                    date: .abbreviated,
+                                    time: .shortened
+                                ))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            }
+                            
+                            Spacer()
+                            
+                            Image(systemName: "chevron.forward")
+                                .opacity(0.5)
                         }
-
-                        Spacer()
-
-                        Image(systemName: "chevron.forward")
-                            .opacity(0.5)
+                        .contentShape(Rectangle())
+                        
                     }
-                    .contentShape(Rectangle())
-
+                    // Keeps the text from turning default button-blue
+                    .buttonStyle(.plain)
                 }
-                // Keeps the text from turning default button-blue
-                .buttonStyle(.plain)
+                .onDelete(perform: deleteTask)
             }
-            .onDelete(perform: deleteTask)
+            .backgroundStyle(Color.white)
+            
+            Button {
+                isCreditsLegalPresent = true
+            } label: {
+                Image(systemName: "info.circle")
+                Text("Credits & Legal")
+            }
+            .sheet(isPresented: $isCreditsLegalPresent) {
+                CreditsLegalView(EDR: $EDR)
+                    .presentationDragIndicator(.visible)
+            }
         }
-        .backgroundStyle(Color.white)
         .sheet(item: $selectedColor, onDismiss: {
             // Reset back to .medium so the next tap always opens at half-height
             selectedDetent = .medium
@@ -74,6 +88,7 @@ struct SavedColorsView: View {
             )
             .presentationDetents([.medium, .large], selection: $selectedDetent)
         }
+        
     }
     
     private func deleteTask(at offsets: IndexSet) {
@@ -95,7 +110,7 @@ struct ColorDetailView: View {
     var body: some View {
         VStack(spacing: 20) {
             RoundedRectangle(cornerRadius: 32, style: .continuous)
-                .fill(Color(.displayP3, red: savedColor.red, green: savedColor.green, blue: savedColor.blue))
+                .fill(Color(edrDisplayP3: savedColor.red, green: savedColor.green, blue: savedColor.blue))
                 .aspectRatio(1, contentMode: .fit)
                 .padding(.horizontal)
                 .padding(.top)
@@ -159,6 +174,8 @@ struct ColorDetailView: View {
     }
 }
 
+
+
 // MARK: - Helper Functions
 
 private func formattedComponent(_ value: Double) -> String {
@@ -179,8 +196,26 @@ private func singleLinePreview(for note: String) -> String {
     return cleaned.isEmpty ? "No note" : cleaned
 }
 
+extension Bundle {
+    var appIcon: Image {
+        #if os(macOS)
+        return Image(nsImage: NSApplication.shared.applicationIconImage)
+        #elseif os(iOS)
+        if let icons = infoDictionary?["CFBundleIcons"] as? [String: Any],
+           let primary = icons["CFBundlePrimaryIcon"] as? [String: Any],
+           let files = primary["CFBundleIconFiles"] as? [String],
+           let iconName = files.last,
+           let uiImage = UIImage(named: iconName) {
+            return Image(uiImage: uiImage)
+        }
+        return Image(systemName: "app.fill")
+        #endif
+    }
+}
+
+
 #Preview {
-    ContentView(r: .constant(1.0), g: .constant(0.8), b: .constant(0.0))
+    ContentView(r: .constant(1.0), g: .constant(0.8), b: .constant(0.0), EDR: .constant(2.0))
         .modelContainer(for: SavedColor.self, inMemory: true)
 }
 

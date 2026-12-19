@@ -1,0 +1,43 @@
+//
+//  Links.swift
+//  P3
+//
+//  Created by Hubert  Greszta on 19/12/2026.
+//
+
+import Foundation
+
+struct SocialLink: Identifiable {
+    let id = UUID()
+    let title: String
+    let subtitle: String?
+    let urlString: String
+    let iconName: String
+
+    var url: URL? {
+        URL(string: urlString)
+    }
+}
+
+enum Links {
+    static let all: [SocialLink] = [
+        SocialLink(
+            title: "GitHub",
+            subtitle: "neon3k343/p3",
+            urlString: "https://github.com/Neon3k343/P3",
+            iconName: "chevron.left.forwardslash.chevron.right"
+        ),
+        SocialLink(
+            title: "Website",
+            subtitle: "neon3k343.github.io",
+            urlString: "neon3k343.github.io",
+            iconName: "globe"
+        ),
+        SocialLink(
+            title: "Twitter",
+            subtitle: "@Hubert_Greszta",
+            urlString: "https://twitter.com/Hubert_Greszta",
+            iconName: "at"
+        )
+    ]
+}

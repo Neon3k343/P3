@@ -20,7 +20,7 @@ struct ContrastingStyle: ViewModifier {
     let contrastingColor: Color
 
     private var opacity: Double {
-        contrastingColor == .black ? 0.5 : 1.0
+        contrastingColor == .black ? 0.75 : 1.0
     }
 
     func body(content: Content) -> some View {
@@ -43,26 +43,10 @@ extension View {
 extension Color {
     /// Returns black or white based on the color's luminance for optimal contrast
     func contrasting() -> Color {
-        var red: CGFloat = 0
-        var green: CGFloat = 0
-        var blue: CGFloat = 0
-        var alpha: CGFloat = 0
-        
-        #if canImport(UIKit)
-        // Convert SwiftUI Color to UIColor to extract RGB components
-        guard UIColor(self).getRed(&red, green: &green, blue: &blue, alpha: &alpha) else {
-            return .white
-        }
-        #else
-        guard let converted = NSColor(self).usingColorSpace(.sRGB) else {
-            return .white
-        }
-        converted.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-        #endif
-        
-        // Standard relative luminance formula
-        let luminance = (0.299 * red) + (0.587 * green) + (0.114 * blue)
-        
+        let resolved = self.resolve(in: EnvironmentValues())
+        let luminance = (0.299 * Double(resolved.red)) +
+                        (0.587 * Double(resolved.green)) +
+                        (0.114 * Double(resolved.blue))
         return luminance > 0.5 ? .black : .white
     }
 }
