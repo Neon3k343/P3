@@ -71,7 +71,9 @@ struct P3View: View {
     @State private var isColorSaved: Bool = false
     @State private var isEDR: Bool = false
     @State private var showEDRInfo: Bool = false
-    @AppStorage("edrInfoShown") private var hasShownEDRInfo: Bool = false
+    @AppStorage(SettingsKey.edrInfoShown) private var hasShownEDRInfo: Bool = SettingsDefaults.edrInfoShown
+    @AppStorage(SettingsKey.fullscreenAnimDuration) private var fullscreenAnimDuration: Double = SettingsDefaults.fullscreenAnimDuration
+    @AppStorage(SettingsKey.edrAnimDuration) private var edrAnimDuration: Double = SettingsDefaults.edrAnimDuration
 
     private var p3Color: Color {
         Color(edrDisplayP3: r, green: g, blue: b)
@@ -89,7 +91,7 @@ struct P3View: View {
                     if focusedField != nil {
                         focusedField = nil
                     } else {
-                        withAnimation(.easeInOut(duration: 0.25)) {
+                        withAnimation(.easeInOut(duration: fullscreenAnimDuration)) {
                             isFullScreen.toggle()
                         }
                     }
@@ -183,19 +185,11 @@ struct P3View: View {
                 b = min(b, 1.0)
             }
         }
-        // TODO: Replace with final content
         .alert("Extended Dynamic Range", isPresented: $showEDRInfo) {
-            if #available(iOS 26.0, *) {
-                Button("OK", role: .destructive) {
-                    withAnimation(.easeInOut(duration: 0.3)) {
-                        hasShownEDRInfo = true; showEDRInfo = false
-                    }
-                }
-            } else {
-                Button("OK", role: .cancel) {
-                    withAnimation(.easeInOut(duration: 0.3)) {
-                        hasShownEDRInfo = true; showEDRInfo = false
-                    }
+            Button("OK", role: .cancel) {
+                withAnimation(.easeInOut(duration: edrAnimDuration)) {
+                    hasShownEDRInfo = true
+                    showEDRInfo = false
                 }
             }
         } message: {
@@ -208,12 +202,14 @@ struct P3View: View {
 // MARK: - TopControlBar
 
 struct TopControlBar: View {
-    @Environment(\.modelContext) private var modelContext
+    @StateObject private var settings = SettingsMonitor()
     
     @Binding var isEDR: Bool
     @Binding var hasShownEDRInfo: Bool
     @Binding var showEDRInfo: Bool
     let contrastingColor: Color
+
+    @AppStorage(SettingsKey.edrAnimDuration) private var edrAnimDuration: Double = SettingsDefaults.edrAnimDuration
     
     var body: some View {
         HStack {
@@ -222,10 +218,9 @@ struct TopControlBar: View {
             
             Button{
                 if(hasShownEDRInfo == true){
-                    withAnimation(.easeInOut(duration: 0.3)) {
+                    withAnimation(.easeInOut(duration: edrAnimDuration)) {
                         isEDR.toggle()
                     }
-                    print("is EDR: \(isEDR)")
                 } else {
                     showEDRInfo = true
                 }
@@ -246,7 +241,7 @@ struct TopControlBar: View {
             
             if(hasShownEDRInfo == true){
                 Button{
-                    withAnimation(.easeInOut(duration: 0.3)) {
+                    withAnimation(.easeInOut(duration: edrAnimDuration)) {
                         hasShownEDRInfo = false
                         isEDR = false
                     }
@@ -259,6 +254,29 @@ struct TopControlBar: View {
                 .contentShape(Rectangle())
                 .padding(-16)
                 .padding(.horizontal, 8)
+            }
+
+            // Only visible while at least one super-secret setting
+            // differs from its factory default
+            if settings.isModified {
+                Button {
+                    withAnimation(.easeInOut(duration: edrAnimDuration)) {
+                        Settings.resetAll()
+                    }
+                } label: {
+                    Text("RESET")
+                        .font(.system(size: 12, weight: .bold, design: .monospaced))
+                        .fontWidth(.expanded)
+                        .foregroundStyle(Color.red)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(contrastingColor.opacity(contrastingColor == .black ? 0.75 : 1.0), in: RoundedRectangle(cornerRadius: 12))
+                }
+                .accessibilityLabel("Reset super secret settings")
+                .padding(16)
+                .contentShape(Rectangle())
+                .padding(-16)
+                .transition(.opacity)
             }
             
             Spacer()
@@ -281,6 +299,11 @@ struct ColorControlBar: View {
     @Binding var isColorSaved: Bool
     let contrastingColor: Color
 
+    @AppStorage(SettingsKey.saveSpringResponse) private var saveSpringResponse: Double = SettingsDefaults.saveSpringResponse
+    @AppStorage(SettingsKey.saveSpringDamping) private var saveSpringDamping: Double = SettingsDefaults.saveSpringDamping
+    @AppStorage(SettingsKey.saveFeedbackDelay) private var saveFeedbackDelay: Double = SettingsDefaults.saveFeedbackDelay
+    @AppStorage(SettingsKey.saveFadeDuration) private var saveFadeDuration: Double = SettingsDefaults.saveFadeDuration
+
     var body: some View {
         HStack {
             // Save Color Button
@@ -289,19 +312,16 @@ struct ColorControlBar: View {
                     SavedColor(red: r, green: g, blue: b, note: "")
                 )
 
-                withAnimation(.spring(response: 0.15, dampingFraction: 0.7)) {
+                withAnimation(.spring(response: saveSpringResponse, dampingFraction: saveSpringDamping)) {
                     isColorSaved = true
                 }
 
                 Task {
-                    try? await Task.sleep(for: .seconds(0.6))
+                    try? await Task.sleep(for: .seconds(saveFeedbackDelay))
 
-                    withAnimation(.easeInOut(duration: 0.15)) {
+                    withAnimation(.easeInOut(duration: saveFadeDuration)) {
                         isColorSaved = false
                     }
-                    
-                print("color saved:", isColorSaved ? "false" : "true")
-                
                 }
             } label: {
                 Image(systemName: isColorSaved ? "checkmark.circle" : "plus.circle")
@@ -335,7 +355,6 @@ struct ColorControlBar: View {
             // Palette Button
             Button {
                 showList.toggle()
-                print("showList: \(showList)")
             } label: {
                 Image(systemName: "paintpalette")
                     .font(.system(size: 24))
@@ -364,6 +383,9 @@ struct NativeColorRow: View {
     let step: Double?
     let isEDR: Bool
 
+    @AppStorage(SettingsKey.sliderDeadzone) private var sliderDeadzone: Double = SettingsDefaults.sliderDeadzone
+    @AppStorage(SettingsKey.fieldPrecision) private var fieldPrecision: Int = SettingsDefaults.fieldPrecision
+
     /// Maximum component value: 2.0 in HDR (EDR) mode, 1.0 in SDR
     private var maxValue: Double {
         isEDR ? EDR : 1.0
@@ -383,7 +405,7 @@ struct NativeColorRow: View {
                 let clamped = min(max(newValue, 0.0), maxValue)
                 let isBoundary = clamped == 0.0 || clamped == maxValue
                 // Drop micro-updates unless snapping to an exact boundary
-                guard (isBoundary && value != clamped) || abs(value - clamped) > 0.0001 else { return }
+                guard (isBoundary && value != clamped) || abs(value - clamped) > sliderDeadzone else { return }
                 value = clamped
             }
         )
@@ -410,7 +432,7 @@ struct NativeColorRow: View {
             TextField(
                 "",
                 value: clampedValue,
-                format: .number.precision(.fractionLength(3))
+                format: .number.precision(.fractionLength(min(max(fieldPrecision, 0), 17)))
             )
             .textFieldStyle(.plain)
             .font(.system(size: 15, weight: .semibold, design: .monospaced))
@@ -428,7 +450,7 @@ struct NativeColorRow: View {
         .selectionFeedback(trigger: value) { oldValue, newValue in
             step != nil &&
             focusedField == nil &&
-            abs(oldValue - newValue) > 0.0001 &&
+            abs(oldValue - newValue) > sliderDeadzone &&
             newValue > 0.0 && newValue < maxValue // Skip boundaries to avoid doubling down on edge haptics
         }
     }
@@ -462,22 +484,6 @@ private extension View {
     }
     
 }
-
-extension Text {
-    func animatableStrikethrough(
-        _ isActive: Bool,
-        lineWidth: CGFloat = 1.5
-    ) -> some View {
-        self
-            .overlay(alignment: .leading) {
-                // A plain Rectangle automatically inherits the parent's foregroundStyle
-                Rectangle()
-                    .frame(height: lineWidth)
-                    .scaleEffect(x: isActive ? 1 : 0, y: 1, anchor: .leading)
-            }
-    }
-}
-
 
 #Preview {
     ContentView(r: .constant(1.0), g: .constant(0.8), b: .constant(0.0), EDR: .constant(2.0))

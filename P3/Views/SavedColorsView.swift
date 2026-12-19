@@ -107,6 +107,8 @@ struct ColorDetailView: View {
     @State private var isEditing = false
     @FocusState private var isNoteFocused: Bool
 
+    @AppStorage(SettingsKey.expandAnimDuration) private var expandAnimDuration: Double = SettingsDefaults.expandAnimDuration
+
     var body: some View {
         VStack(spacing: 20) {
             RoundedRectangle(cornerRadius: 32, style: .continuous)
@@ -158,7 +160,7 @@ struct ColorDetailView: View {
 
             Spacer(minLength: 0)
         }
-        .animation(.easeInOut(duration: 0.2), value: isExpanded)
+        .animation(.easeInOut(duration: expandAnimDuration), value: isExpanded)
         .onChange(of: isEditing) { _, editing in
             isNoteFocused = editing
         }

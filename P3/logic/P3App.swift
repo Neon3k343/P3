@@ -9,11 +9,11 @@ import SwiftUI
 import SwiftData
 
 @main
-struct DisplayP3PreviewApp: App {
-    @AppStorage("accent_r") private var r: Double = 1.0
-    @AppStorage("accent_g") private var g: Double = 0.8
-    @AppStorage("accent_b") private var b: Double = 0.0
-    @AppStorage("max_EDR") private var EDR: Double = 2.0
+struct P3App: App {
+    @AppStorage(SettingsKey.accentR) private var r: Double = SettingsDefaults.accentR
+    @AppStorage(SettingsKey.accentG) private var g: Double = SettingsDefaults.accentG
+    @AppStorage(SettingsKey.accentB) private var b: Double = SettingsDefaults.accentB
+    @AppStorage(SettingsKey.maxEDR) private var EDR: Double = SettingsDefaults.maxEDR
 
     var body: some Scene {
         WindowGroup {

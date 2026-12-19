@@ -31,8 +31,6 @@ extension View {
 
 struct ContentView: View {
     @State private var isFullScreen: Bool = false
-    @State var sheetDetent: PresentationDetent = .fraction(0.25)
-    @State var isSavedColorsViewPresent: Bool = false
     @FocusState private var focusedField: ColorField?
     
     @Binding var r: Double

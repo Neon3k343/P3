@@ -19,6 +19,8 @@ import UIKit
 struct ContrastingStyle: ViewModifier {
     let contrastingColor: Color
 
+    @AppStorage(SettingsKey.contrastingAnimDuration) private var animDuration: Double = SettingsDefaults.contrastingAnimDuration
+
     private var opacity: Double {
         contrastingColor == .black ? 0.75 : 1.0
     }
@@ -27,7 +29,7 @@ struct ContrastingStyle: ViewModifier {
         content
             .foregroundStyle(contrastingColor)
             .opacity(opacity)
-            .animation(.easeInOut(duration: 0.25), value: contrastingColor)
+            .animation(.easeInOut(duration: animDuration), value: contrastingColor)
     }
 }
 

@@ -1,10 +1,9 @@
 //
-//  DeviceShakeViewModifier.swift
+//  ShakyShaky.swift
 //  P3
 //
 //  Created by Hubert  Greszta on 19/12/2026.
 //
-
 
 import SwiftUI
 
@@ -14,6 +13,10 @@ extension NSNotification.Name {
 }
 
 // 2. Override motionEnded on UIWindow to post the notification
+// (UIKit-only; device shake doesn't exist on macOS)
+#if canImport(UIKit)
+import UIKit
+
 extension UIWindow {
     open override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
         if motion == .motionShake {
@@ -21,6 +24,7 @@ extension UIWindow {
         }
     }
 }
+#endif
 
 // 3. Create a ViewModifier to listen for the notification
 struct DeviceShakeViewModifier: ViewModifier {
