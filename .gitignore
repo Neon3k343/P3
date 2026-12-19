@@ -9,6 +9,8 @@ xcuserdata/
 # Build artifacts
 build/
 DerivedData/
+dist/
+Assets/
 *.ipa
 *.dmg
 *.xcarchive
