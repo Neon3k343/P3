@@ -163,7 +163,7 @@ struct P3View: View {
                 .safeAreaPadding()
                 #endif
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                .frame(maxWidth: 400, maxHeight: .infinity)
+                .frame(maxWidth: 450, maxHeight: .infinity)
             }
         }
         .buttonStyle(.plain)
