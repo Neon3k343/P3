@@ -11,9 +11,15 @@ struct CreditsLegalView: View {
     
     @State private var showShakeSheet = false
     @Binding var EDR: Double
+
+    @State private var showFeedbackSheet = false
+    @State private var feedbackReportURL: URL?
+    @State private var feedbackError: String?
     
     var body: some View {
         VStack() {
+            Spacer()
+            
             Bundle.main.appIcon
                 .resizable()
                 .scaledToFit()
@@ -48,12 +54,44 @@ struct CreditsLegalView: View {
                 }
             }
             .padding(.horizontal, 32)
+            
+            Spacer()
+            
+            Button {
+                do {
+                    feedbackReportURL = try Feedback.prepareReport()
+                    showFeedbackSheet = true
+                } catch {
+                    feedbackError = "Couldn't collect the feedback report: \(error.localizedDescription)"
+                }
+            } label: {
+                Text("Share Feedback")
+                Image(systemName: "exclamationmark.bubble")
+            }
+            Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown")")
+                .safeAreaPadding()
         }
         .onShake {
             showShakeSheet = true
         }
         .sheet(isPresented: $showShakeSheet) {
             SuperSecretSettings(EDR: $EDR)
+        }
+        .sheet(isPresented: $showFeedbackSheet) {
+            if let reportURL = feedbackReportURL {
+                FeedbackSheet(reportURL: reportURL) {
+                    showFeedbackSheet = false
+                    feedbackReportURL = nil
+                }
+            }
+        }
+        .alert("Feedback", isPresented: Binding(
+            get: { feedbackError != nil },
+            set: { if !$0 { feedbackError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(feedbackError ?? "")
         }
     }
 }
