@@ -212,50 +212,67 @@ struct TopControlBar: View {
     @AppStorage(SettingsKey.edrAnimDuration) private var edrAnimDuration: Double = SettingsDefaults.edrAnimDuration
     
     var body: some View {
-        HStack {
-            
-            Spacer()
-            
-            Button{
+        VStack {
+            HStack {
+                
+                Spacer()
+                
                 if(hasShownEDRInfo == true){
-                    withAnimation(.easeInOut(duration: edrAnimDuration)) {
-                        isEDR.toggle()
+                    Button{
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 12, weight: .regular))
+                            .foregroundStyle(.clear)
                     }
-                } else {
-                    showEDRInfo = true
-                }
-            } label: {
-                Text("EDR")
-                    .font(.system(size: 16, weight: isEDR ? .bold : .regular, design: .monospaced))
-                    .overlay(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 16)
-                            .frame(height: 1.5)
-                            .scaleEffect(x: !isEDR ? 1 : 0, anchor: .leading)
-                    }
-                    .contrastingStyle(contrastingColor)
                     .padding(16)
                     .contentShape(Rectangle())
                     .padding(-16)
-            }
-            .selectionFeedback(trigger: isEDR)
-            
-            if(hasShownEDRInfo == true){
+                    .padding(.horizontal, 8)
+                }
+                
                 Button{
-                    withAnimation(.easeInOut(duration: edrAnimDuration)) {
-                        hasShownEDRInfo = false
-                        isEDR = false
+                    if(hasShownEDRInfo == true){
+                        withAnimation(.easeInOut(duration: edrAnimDuration)) {
+                            isEDR.toggle()
+                        }
+                    } else {
+                        showEDRInfo = true
                     }
                 } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 12, weight: .regular))
+                    Text("EDR")
+                        .font(.system(size: 16, weight: isEDR ? .bold : .regular, design: .monospaced))
+                        .overlay(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: 16)
+                                .frame(height: 1.5)
+                                .scaleEffect(x: !isEDR ? 1 : 0, anchor: .leading)
+                        }
                         .contrastingStyle(contrastingColor)
+                        .padding(.vertical, 16)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, -16)
                 }
-                .padding(16)
-                .contentShape(Rectangle())
-                .padding(-16)
-                .padding(.horizontal, 8)
+                .selectionFeedback(trigger: isEDR)
+                
+                if(hasShownEDRInfo == true){
+                    Button{
+                        withAnimation(.easeInOut(duration: edrAnimDuration)) {
+                            hasShownEDRInfo = false
+                            isEDR = false
+                        }
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 12, weight: .regular))
+                            .contrastingStyle(contrastingColor)
+                    }
+                    .padding(16)
+                    .contentShape(Rectangle())
+                    .padding(-16)
+                    .padding(.horizontal, 8)
+                }
+                
+                Spacer()
             }
-
+            
             // Only visible while at least one super-secret setting
             // differs from its factory default
             if settings.isModified {
@@ -278,8 +295,6 @@ struct TopControlBar: View {
                 .padding(-16)
                 .transition(.opacity)
             }
-            
-            Spacer()
         }
     }
 }

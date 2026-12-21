@@ -24,17 +24,27 @@ struct SavedColorsView: View {
     @State private var selectedDetent: PresentationDetent = .medium
     @State private var isCreditsLegalPresent: Bool = false
 
+    /// Favorites first, then newest first within each group
+    private var sortedColors: [SavedColor] {
+        colors.sorted { lhs, rhs in
+            if lhs.isFavorite != rhs.isFavorite {
+                return lhs.isFavorite
+            }
+            return lhs.createdAt > rhs.createdAt
+        }
+    }
+
     var body: some View {
         VStack{
             List {
-                ForEach(colors) { saved in
+                ForEach(sortedColors) { saved in
                     Button {
                         // Assign the tapped item to trigger the sheet
                         selectedColor = saved
                     } label: {
                         HStack {
-                            Circle()
-                                .fill(Color(edrDisplayP3: saved.red,
+                            Image(systemName: saved.isFavorite ? "star.fill" : "circle.fill")
+                                .foregroundStyle(Color(edrDisplayP3: saved.red,
                                             green: saved.green,
                                             blue: saved.blue))
                                 .frame(width: 16, height: 16)
@@ -93,7 +103,7 @@ struct SavedColorsView: View {
     
     private func deleteTask(at offsets: IndexSet) {
         for index in offsets {
-            modelContext.delete(colors[index])
+            modelContext.delete(sortedColors[index])
         }
     }
 }
@@ -123,6 +133,7 @@ struct ColorDetailView: View {
                 Text(formattedComponent(savedColor.green))
                 Spacer()
                 Text(formattedComponent(savedColor.blue))
+                
             }
             .font(.system(size: 15, weight: .semibold, design: .monospaced))
             .padding(.horizontal, 48)
@@ -156,18 +167,26 @@ struct ColorDetailView: View {
                     }
 
                     // Single element: plain style + matching typography so layout never shifts
-                    TextField("No note", text: $savedColor.note, axis: .vertical)
-                        .textFieldStyle(.plain)
-                        .font(.body)
-                        .foregroundStyle(
-                            savedColor.note.isEmpty && !isEditing ? .secondary : .primary
-                        )
-                        .focused($isNoteFocused)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack{
+                        TextField("No note", text: $savedColor.note, axis: .vertical)
+                            .textFieldStyle(.plain)
+                            .font(.body)
+                            .foregroundStyle(
+                                savedColor.note.isEmpty && !isEditing ? .secondary : .primary
+                            )
+                            .focused($isNoteFocused)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        
+                        Button {
+                            savedColor.isFavorite.toggle()
+                        } label: {
+                            Image(systemName: savedColor.isFavorite ? "star.fill" : "star")
+                        }
+                        .foregroundStyle(savedColor.isFavorite ? Color(edrDisplayP3: savedColor.red, green: savedColor.green, blue: savedColor.blue) : Color.primary)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 32)
-                .padding(.top, 8)
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
 
@@ -197,6 +216,8 @@ struct SaveButton: View {
     enum CopyFormat: String, CaseIterable, Identifiable {
         case swiftUI = "SwiftUI"
         case css = "CSS"
+        case colorsetJSON = ".colorset JSON"
+        case custom = "Custom"
         
         var id: Self { self }
     }
@@ -213,9 +234,53 @@ struct SaveButton: View {
     private var colorString: String {
         switch format {
         case .swiftUI:
-            return "Color(.displayP3, red: \(savedColor.red), green: \(savedColor.green), blue: \(savedColor.blue))"
+            return String(
+                format: "Color(.displayP3, red: %.3f, green: %.3f, blue: %.3f)",
+                savedColor.red,
+                savedColor.green,
+                savedColor.blue
+            )
         case .css:
-            return "color(display-p3 \(savedColor.red) \(savedColor.green) \(savedColor.blue))"
+            return String(
+                format: "color(display-p3 %.3f %.3f %.3f)",
+                savedColor.red,
+                savedColor.green,
+                savedColor.blue
+            )
+
+        case .colorsetJSON:
+            return String(
+                format:
+                """
+                {
+                  "colors" : [
+                    {
+                      "color" : {
+                        "color-space" : "display-p3",
+                        "components" : {
+                          "alpha" : "1.000",
+                          "blue" : "%.3f",
+                          "green" : "%.3f",
+                          "red" : "%.3f"
+                        }
+                      },
+                      "idiom" : "universal"
+                    }
+                  ],
+                  "info" : {
+                    "author" : "xcode",
+                    "version" : 1
+                  }
+                }
+                """,
+                
+                savedColor.green,
+                savedColor.blue,
+                savedColor.red
+            )
+            
+        case .custom:
+            return "Custom"
         }
     }
     
@@ -226,6 +291,7 @@ struct SaveButton: View {
                     Text(copyFormat.rawValue).tag(copyFormat)
                 }
             }
+            .tint(.primary)
             .pickerStyle(.menu)
             .labelsHidden()
             .fixedSize()

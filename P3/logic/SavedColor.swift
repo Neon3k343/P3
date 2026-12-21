@@ -16,18 +16,22 @@ final class SavedColor {
     var blue: Double = 0.0
     var note: String = ""
     var createdAt: Date = Date.now
+    var isFavorite: Bool = false
 
     init(
         red: Double,
         green: Double,
         blue: Double,
         note: String,
-        createdAt: Date = .now
+        createdAt: Date = .now,
+        isFavorite: Bool = false
     ) {
         self.red = red
         self.green = green
         self.blue = blue
         self.note = note
         self.createdAt = createdAt
+        self.isFavorite = isFavorite
+        
     }
 }
