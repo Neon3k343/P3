@@ -94,7 +94,7 @@ struct SavedColorsView: View {
         }) { color in
             ColorDetailView(
                 savedColor: color,
-                isExpanded: selectedDetent == .large
+                selectedDetent: $selectedDetent
             )
             .presentationDetents([.medium, .large], selection: $selectedDetent)
         }
@@ -112,7 +112,7 @@ struct SavedColorsView: View {
 
 struct ColorDetailView: View {
     @Bindable var savedColor: SavedColor
-    let isExpanded: Bool
+    @Binding var selectedDetent: PresentationDetent
 
     @State private var isEditing = false
     @FocusState private var isNoteFocused: Bool
@@ -123,7 +123,7 @@ struct ColorDetailView: View {
         VStack(spacing: 20) {
             RoundedRectangle(cornerRadius: 32, style: .continuous)
                 .fill(Color(edrDisplayP3: savedColor.red, green: savedColor.green, blue: savedColor.blue))
-                .aspectRatio(1, contentMode: .fit)
+                .aspectRatio(sqrt(2), contentMode: .fit)
                 .padding(.horizontal)
                 .padding(.top)
 
@@ -137,72 +137,79 @@ struct ColorDetailView: View {
             }
             .font(.system(size: 15, weight: .semibold, design: .monospaced))
             .padding(.horizontal, 48)
-
-            if isExpanded {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        
-                        Text("Copy as:")
-                        
-                        Spacer()
-                        
-                        SaveButton(savedColor: savedColor)
-                    }
-                    .font(.system(size: 16))
-                    .padding(.bottom, 4)
+            
+            VStack(alignment: .leading, spacing: 8) {
+                
+                Divider()
+                
+                HStack {
                     
-                    Divider()
-                        
-                    HStack {
-                        Text("Note")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-
-                        Spacer()
-
-                        Button(isEditing ? "Done" : "Edit") {
+                    Text("Copy as:")
+                    
+                    Spacer()
+                    
+                    SaveButton(savedColor: savedColor)
+                }
+                .font(.system(size: 16))
+                .padding(.bottom, 4)
+                
+                Divider()
+                
+                HStack {
+                    Text("Note")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    
+                    Spacer()
+                    
+                    Button(isEditing ? "Done" : "Edit") {
+                        withAnimation(Animation.easeInOut(duration: expandAnimDuration)) {
                             isEditing.toggle()
                         }
-                        .font(.subheadline.weight(.medium))
                     }
-
-                    // Single element: plain style + matching typography so layout never shifts
-                    HStack{
-                        TextField("No note", text: $savedColor.note, axis: .vertical)
-                            .textFieldStyle(.plain)
-                            .font(.body)
-                            .foregroundStyle(
-                                savedColor.note.isEmpty && !isEditing ? .secondary : .primary
-                            )
-                            .focused($isNoteFocused)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        
-                        Button {
-                            savedColor.isFavorite.toggle()
-                        } label: {
-                            Image(systemName: savedColor.isFavorite ? "star.fill" : "star")
-                        }
-                        .foregroundStyle(savedColor.isFavorite ? Color(edrDisplayP3: savedColor.red, green: savedColor.green, blue: savedColor.blue) : Color.primary)
-                    }
+                    .font(.subheadline.weight(.medium))
                 }
+                
+                // Single element: plain style + matching typography so layout never shifts
+                HStack{
+                    TextField("No note", text: $savedColor.note, axis: .vertical)
+                        .textFieldStyle(.plain)
+                        .font(.body)
+                        .foregroundStyle(
+                            savedColor.note.isEmpty && !isEditing ? .secondary : .primary
+                        )
+                        .focused($isNoteFocused)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    
+                    Button {
+                        savedColor.isFavorite.toggle()
+                    } label: {
+                        Image(systemName: savedColor.isFavorite ? "star.fill" : "star")
+                    }
+                    .foregroundStyle(savedColor.isFavorite ? Color(edrDisplayP3: savedColor.red, green: savedColor.green, blue: savedColor.blue) : Color.primary)
+                }
+            }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 32)
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
-            }
 
             Spacer(minLength: 0)
         }
-        .animation(.easeInOut(duration: expandAnimDuration), value: isExpanded)
+        .animation(.easeInOut(duration: expandAnimDuration), value: selectedDetent)
         .onChange(of: isEditing) { _, editing in
             isNoteFocused = editing
+            selectedDetent = .large
         }
         .onChange(of: isNoteFocused) { _, focused in
             isEditing = focused
+            selectedDetent = .large
         }
-        .onChange(of: isExpanded) { _, expanded in
+        .onChange(of: selectedDetent == .large) { _, expanded in
             if !expanded {
                 isEditing = false
                 isNoteFocused = false
+            } else if expanded {
+                isEditing = true
+                isNoteFocused = true
             }
         }
     }
@@ -291,6 +298,7 @@ struct SaveButton: View {
                     Text(copyFormat.rawValue).tag(copyFormat)
                 }
             }
+            .foregroundColor(Color.primary)
             .tint(.primary)
             .pickerStyle(.menu)
             .labelsHidden()
