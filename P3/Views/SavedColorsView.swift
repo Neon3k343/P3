@@ -138,7 +138,6 @@ struct ColorDetailView: View {
                         SaveButton(savedColor: savedColor)
                     }
                     .font(.system(size: 16))
-                    .frame(maxHeight: 16)
                     .padding(.bottom, 4)
                     
                     Divider()
@@ -194,76 +193,70 @@ struct SaveButton: View {
     
     let savedColor: SavedColor
     
+    /// Copy format options shown in the picker
+    enum CopyFormat: String, CaseIterable, Identifiable {
+        case swiftUI = "SwiftUI"
+        case css = "CSS"
+        
+        var id: Self { self }
+    }
+    
+    @State private var format: CopyFormat = .swiftUI
+    @State private var isCopied = false
+    
     @AppStorage(SettingsKey.saveSpringResponse) private var saveSpringResponse: Double = SettingsDefaults.saveSpringResponse
     @AppStorage(SettingsKey.saveSpringDamping) private var saveSpringDamping: Double = SettingsDefaults.saveSpringDamping
     @AppStorage(SettingsKey.saveFeedbackDelay) private var saveFeedbackDelay: Double = SettingsDefaults.saveFeedbackDelay
     @AppStorage(SettingsKey.saveFadeDuration) private var saveFadeDuration: Double = SettingsDefaults.saveFadeDuration
     
-    @State private var isSwiftUICopied = false
-    @State private var isCSSCopied = false
+    /// The saved color rendered in the currently selected format
+    private var colorString: String {
+        switch format {
+        case .swiftUI:
+            return "Color(.displayP3, red: \(savedColor.red), green: \(savedColor.green), blue: \(savedColor.blue))"
+        case .css:
+            return "color(display-p3 \(savedColor.red) \(savedColor.green) \(savedColor.blue))"
+        }
+    }
     
     var body: some View {
-        HStack {
-            // MARK: SwiftUI
+        HStack(spacing: 4) {
+            Picker("Format", selection: $format) {
+                ForEach(CopyFormat.allCases) { copyFormat in
+                    Text(copyFormat.rawValue).tag(copyFormat)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .fixedSize()
+            
             Button {
                 #if os(iOS)
-                UIPasteboard.general.string = "Color(.displayP3, red: \(savedColor.red), green: \(savedColor.green), blue: \(savedColor.blue))"
+                UIPasteboard.general.string = colorString
                 #elseif os(macOS)
                 NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString("Color(.displayP3, red: \(savedColor.red), green: \(savedColor.green), blue: \(savedColor.blue))", forType: .string)
+                NSPasteboard.general.setString(colorString, forType: .string)
                 #endif
 
                 withAnimation(.spring(response: saveSpringResponse, dampingFraction: saveSpringDamping)) {
-                    isSwiftUICopied = true
+                    isCopied = true
                 }
 
                 Task {
                     try? await Task.sleep(for: .seconds(saveFeedbackDelay))
 
                     withAnimation(.easeInOut(duration: saveFadeDuration)) {
-                        isSwiftUICopied = false
+                        isCopied = false
                     }
                 }
             } label: {
-                Text("SwiftUI")
-                Image(systemName: isSwiftUICopied ? "checkmark" : "doc.on.doc")
+                Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 20)
             }
-            .disabled(isSwiftUICopied)
-            .sensoryFeedback(.success, trigger: isSwiftUICopied)
-
-            Divider()
-
-            // MARK: CSS
-            Button {
-                let cssString = "color(display-p3 \(savedColor.red) \(savedColor.green) \(savedColor.blue))"
-                #if os(iOS)
-                UIPasteboard.general.string = cssString
-                #elseif os(macOS)
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(cssString, forType: .string)
-                #endif
-
-                withAnimation(.spring(response: saveSpringResponse, dampingFraction: saveSpringDamping)) {
-                    isCSSCopied = true
-                }
-
-                Task {
-                    try? await Task.sleep(for: .seconds(saveFeedbackDelay))
-
-                    withAnimation(.easeInOut(duration: saveFadeDuration)) {
-                        isCSSCopied = false
-                    }
-                }
-            } label: {
-                Text("CSS")
-                Image(systemName: isCSSCopied ? "checkmark" : "doc.on.doc")
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 20)
-            }
-            .disabled(isCSSCopied)
-            .sensoryFeedback(.success, trigger: isCSSCopied)
+            .buttonStyle(.borderless)
+            .disabled(isCopied)
+            .sensoryFeedback(.success, trigger: isCopied)
         }
     }
 }
