@@ -105,15 +105,9 @@ struct ColorDetailView: View {
     let isExpanded: Bool
 
     @State private var isEditing = false
-    @State private var isSwiftUICopied = false
-    @State private var isCSSCopied = false
     @FocusState private var isNoteFocused: Bool
 
     @AppStorage(SettingsKey.expandAnimDuration) private var expandAnimDuration: Double = SettingsDefaults.expandAnimDuration
-    @AppStorage(SettingsKey.saveSpringResponse) private var saveSpringResponse: Double = SettingsDefaults.saveSpringResponse
-    @AppStorage(SettingsKey.saveSpringDamping) private var saveSpringDamping: Double = SettingsDefaults.saveSpringDamping
-    @AppStorage(SettingsKey.saveFeedbackDelay) private var saveFeedbackDelay: Double = SettingsDefaults.saveFeedbackDelay
-    @AppStorage(SettingsKey.saveFadeDuration) private var saveFadeDuration: Double = SettingsDefaults.saveFadeDuration
 
     var body: some View {
         VStack(spacing: 20) {
@@ -141,65 +135,7 @@ struct ColorDetailView: View {
                         
                         Spacer()
                         
-                        // MARK: SwiftUI
-                        Button {
-                            #if os(iOS)
-                            UIPasteboard.general.string = "Color(.displayP3, red: \(savedColor.red), green: \(savedColor.green), blue: \(savedColor.blue))"
-                            #elseif os(macOS)
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString("Color(.displayP3, red: \(savedColor.red), green: \(savedColor.green), blue: \(savedColor.blue))", forType: .string)
-                            #endif
-
-                            withAnimation(.spring(response: saveSpringResponse, dampingFraction: saveSpringDamping)) {
-                                isSwiftUICopied = true
-                            }
-
-                            Task {
-                                try? await Task.sleep(for: .seconds(saveFeedbackDelay))
-
-                                withAnimation(.easeInOut(duration: saveFadeDuration)) {
-                                    isSwiftUICopied = false
-                                }
-                            }
-                        } label: {
-                            Text("SwiftUI")
-                            Image(systemName: isSwiftUICopied ? "checkmark" : "doc.on.doc")
-                                .contentTransition(.symbolEffect(.replace))
-                                .frame(width: 20)
-                        }
-                        .disabled(isSwiftUICopied)
-                        .sensoryFeedback(.success, trigger: isSwiftUICopied)
-                        
-                        Divider()
-                        
-                        // MARK: CSS
-                        Button {
-                            #if os(iOS)
-                            UIPasteboard.general.string = "color(display-p3 \(savedColor.red) \(savedColor.green) \(savedColor.blue))"
-                            #elseif os(macOS)
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString("Color(.displayP3, red: \(savedColor.red), green: \(savedColor.green), blue: \(savedColor.blue))", forType: .string)
-                            #endif
-
-                            withAnimation(.spring(response: saveSpringResponse, dampingFraction: saveSpringDamping)) {
-                                isCSSCopied = true
-                            }
-
-                            Task {
-                                try? await Task.sleep(for: .seconds(saveFeedbackDelay))
-
-                                withAnimation(.easeInOut(duration: saveFadeDuration)) {
-                                    isCSSCopied = false
-                                }
-                            }
-                        } label: {
-                            Text("CSS")
-                            Image(systemName: isCSSCopied ? "checkmark" : "doc.on.doc")
-                                .contentTransition(.symbolEffect(.replace))
-                                .frame(width: 20)
-                        }
-                        .disabled(isCSSCopied)
-                        .sensoryFeedback(.success, trigger: isCSSCopied)
+                        SaveButton(savedColor: savedColor)
                     }
                     .font(.system(size: 16))
                     .frame(maxHeight: 16)
@@ -254,6 +190,83 @@ struct ColorDetailView: View {
     }
 }
 
+struct SaveButton: View {
+    
+    let savedColor: SavedColor
+    
+    @AppStorage(SettingsKey.saveSpringResponse) private var saveSpringResponse: Double = SettingsDefaults.saveSpringResponse
+    @AppStorage(SettingsKey.saveSpringDamping) private var saveSpringDamping: Double = SettingsDefaults.saveSpringDamping
+    @AppStorage(SettingsKey.saveFeedbackDelay) private var saveFeedbackDelay: Double = SettingsDefaults.saveFeedbackDelay
+    @AppStorage(SettingsKey.saveFadeDuration) private var saveFadeDuration: Double = SettingsDefaults.saveFadeDuration
+    
+    @State private var isSwiftUICopied = false
+    @State private var isCSSCopied = false
+    
+    var body: some View {
+        HStack {
+            // MARK: SwiftUI
+            Button {
+                #if os(iOS)
+                UIPasteboard.general.string = "Color(.displayP3, red: \(savedColor.red), green: \(savedColor.green), blue: \(savedColor.blue))"
+                #elseif os(macOS)
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString("Color(.displayP3, red: \(savedColor.red), green: \(savedColor.green), blue: \(savedColor.blue))", forType: .string)
+                #endif
+
+                withAnimation(.spring(response: saveSpringResponse, dampingFraction: saveSpringDamping)) {
+                    isSwiftUICopied = true
+                }
+
+                Task {
+                    try? await Task.sleep(for: .seconds(saveFeedbackDelay))
+
+                    withAnimation(.easeInOut(duration: saveFadeDuration)) {
+                        isSwiftUICopied = false
+                    }
+                }
+            } label: {
+                Text("SwiftUI")
+                Image(systemName: isSwiftUICopied ? "checkmark" : "doc.on.doc")
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 20)
+            }
+            .disabled(isSwiftUICopied)
+            .sensoryFeedback(.success, trigger: isSwiftUICopied)
+
+            Divider()
+
+            // MARK: CSS
+            Button {
+                let cssString = "color(display-p3 \(savedColor.red) \(savedColor.green) \(savedColor.blue))"
+                #if os(iOS)
+                UIPasteboard.general.string = cssString
+                #elseif os(macOS)
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(cssString, forType: .string)
+                #endif
+
+                withAnimation(.spring(response: saveSpringResponse, dampingFraction: saveSpringDamping)) {
+                    isCSSCopied = true
+                }
+
+                Task {
+                    try? await Task.sleep(for: .seconds(saveFeedbackDelay))
+
+                    withAnimation(.easeInOut(duration: saveFadeDuration)) {
+                        isCSSCopied = false
+                    }
+                }
+            } label: {
+                Text("CSS")
+                Image(systemName: isCSSCopied ? "checkmark" : "doc.on.doc")
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 20)
+            }
+            .disabled(isCSSCopied)
+            .sensoryFeedback(.success, trigger: isCSSCopied)
+        }
+    }
+}
 
 
 // MARK: - Helper Functions

@@ -23,11 +23,6 @@
           "exclusions": [
             "logic/Links.swift.example",
           ],
-        }, {
-          "build-phase": "P3/compile-sources",
-          "inclusions": [
-            "logic/Links.swift.example",
-          ],
         },
       ],
     }, {
