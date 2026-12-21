@@ -148,7 +148,7 @@ struct ColorDetailView: View {
                     
                     Spacer()
                     
-                    SaveButton(savedColor: savedColor)
+                    CopyButton(savedColor: savedColor)
                 }
                 .font(.system(size: 16))
                 .padding(.bottom, 4)
@@ -215,7 +215,7 @@ struct ColorDetailView: View {
     }
 }
 
-struct SaveButton: View {
+struct CopyButton: View {
     
     let savedColor: SavedColor
     
@@ -331,6 +331,22 @@ struct SaveButton: View {
             .buttonStyle(.borderless)
             .disabled(isCopied)
             .sensoryFeedback(.success, trigger: isCopied)
+        }
+    }
+}
+
+// MARK: FormatEditorView
+
+struct FormatEditorView: View {
+    
+    var body: some View {
+        VStack(spacing: 16) {
+            TextField("No note", text: CopyFormat.custom, axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(.body)
+                .foregroundStyle(.primary)
+                .focused(CopyFormat.custom)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
