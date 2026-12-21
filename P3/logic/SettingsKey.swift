@@ -37,6 +37,10 @@ enum SettingsKey {
     static let saveSpringResponse = "saveSpringResponse"
     static let saveSpringDamping = "saveSpringDamping"
     static let saveFadeDuration = "saveFadeDuration"
+
+    // MARK: Copy formats
+    /// JSON-encoded `[CopyFormat]` of user-defined custom copy formats
+    static let customCopyFormats = "customCopyFormats"
 }
 
 /// Factory-default value for every setting.
