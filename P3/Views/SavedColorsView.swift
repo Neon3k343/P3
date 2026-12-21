@@ -217,85 +217,49 @@ struct ColorDetailView: View {
 
 struct CopyButton: View {
     
-    let savedColor: SavedColor
-    
-    /// Copy format options shown in the picker
-    enum CopyFormat: String, CaseIterable, Identifiable {
-        case swiftUI = "SwiftUI"
-        case css = "CSS"
-        case colorsetJSON = ".colorset JSON"
-        case custom = "Custom"
-        
-        var id: Self { self }
-    }
+    var savedColor: SavedColor
     
     @State private var format: CopyFormat = .swiftUI
+    /// The format that was selected before the user tapped "Custom"
+    @State private var formatBeforeCustom: CopyFormat = .swiftUI
+    /// Non-nil while the format editor sheet is open
+    @State private var editorToken: EditorToken?
     @State private var isCopied = false
     
+    @AppStorage(SettingsKey.customCopyFormats) private var customFormatsJSON: String = ""
     @AppStorage(SettingsKey.saveSpringResponse) private var saveSpringResponse: Double = SettingsDefaults.saveSpringResponse
     @AppStorage(SettingsKey.saveSpringDamping) private var saveSpringDamping: Double = SettingsDefaults.saveSpringDamping
     @AppStorage(SettingsKey.saveFeedbackDelay) private var saveFeedbackDelay: Double = SettingsDefaults.saveFeedbackDelay
     @AppStorage(SettingsKey.saveFadeDuration) private var saveFadeDuration: Double = SettingsDefaults.saveFadeDuration
     
+    /// User-defined formats decoded from storage
+    private var customFormats: [CopyFormat] {
+        guard let data = customFormatsJSON.data(using: .utf8),
+              let decoded = try? JSONDecoder().decode([CopyFormat].self, from: data)
+        else { return [] }
+        return decoded
+    }
+    
+    /// Everything shown in the picker: built-ins first, then saved
+    /// custom formats, with the "Custom" editor option always last
+    private var allFormats: [CopyFormat] {
+        CopyFormat.builtIn + customFormats + [CopyFormat.custom]
+    }
+    
     /// The saved color rendered in the currently selected format
     private var colorString: String {
-        switch format {
-        case .swiftUI:
-            return String(
-                format: "Color(.displayP3, red: %.3f, green: %.3f, blue: %.3f)",
-                savedColor.red,
-                savedColor.green,
-                savedColor.blue
-            )
-        case .css:
-            return String(
-                format: "color(display-p3 %.3f %.3f %.3f)",
-                savedColor.red,
-                savedColor.green,
-                savedColor.blue
-            )
-
-        case .colorsetJSON:
-            return String(
-                format:
-                """
-                {
-                  "colors" : [
-                    {
-                      "color" : {
-                        "color-space" : "display-p3",
-                        "components" : {
-                          "alpha" : "1.000",
-                          "blue" : "%.3f",
-                          "green" : "%.3f",
-                          "red" : "%.3f"
-                        }
-                      },
-                      "idiom" : "universal"
-                    }
-                  ],
-                  "info" : {
-                    "author" : "xcode",
-                    "version" : 1
-                  }
-                }
-                """,
-                
-                savedColor.green,
-                savedColor.blue,
-                savedColor.red
-            )
-            
-        case .custom:
-            return "Custom"
-        }
+        format.rendered(
+            red: savedColor.red,
+            green: savedColor.green,
+            blue: savedColor.blue
+        )
     }
     
     var body: some View {
         HStack(spacing: 4) {
             Picker("Format", selection: $format) {
-                ForEach(CopyFormat.allCases) { copyFormat in
-                    Text(copyFormat.rawValue).tag(copyFormat)
+                ForEach(allFormats) { copyFormat in
+                    Text(copyFormat.name).tag(copyFormat)
                 }
             }
             .foregroundColor(Color.primary)
@@ -303,6 +267,13 @@ struct CopyButton: View {
             .pickerStyle(.menu)
             .labelsHidden()
             .fixedSize()
+            .onChange(of: format) { oldFormat, newFormat in
+                // Tapping "Custom" opens the editor instead of selecting it
+                if newFormat.id == CopyFormat.custom.id {
+                    formatBeforeCustom = oldFormat
+                    editorToken = EditorToken()
+                }
+            }
             
             Button {
                 #if os(iOS)
@@ -329,8 +300,181 @@ struct CopyButton: View {
                     .frame(width: 20)
             }
             .buttonStyle(.borderless)
-            .disabled(isCopied)
+            .disabled(isCopied || format.id == CopyFormat.custom.id)
             .sensoryFeedback(.success, trigger: isCopied)
+        }
+        .sheet(item: $editorToken, onDismiss: {
+            // If the editor was dismissed without saving, revert the selection
+            if format.id == CopyFormat.custom.id {
+                format = formatBeforeCustom
+            }
+        }) { _ in
+            FormatEditorView(
+                onSave: { name, template in
+                    saveCustomFormat(name: name, template: template)
+                },
+                savedColor: savedColor
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
+    }
+    
+    /// Adds a new custom format, persists it, and selects it
+    private func saveCustomFormat(name: String, template: String) {
+        var formats = customFormats
+        let newFormat = CopyFormat(
+            id: UUID().uuidString,
+            name: name,
+            template: template
+        )
+        formats.append(newFormat)
+        
+        if let data = try? JSONEncoder().encode(formats),
+           let json = String(data: data, encoding: .utf8)
+        {
+            customFormatsJSON = json
+        }
+        
+        format = newFormat
+    }
+}
+
+/// Token used to present the format editor sheet
+private struct EditorToken: Identifiable {
+    let id = UUID()
+}
+
+// MARK: FormatEditorView
+
+/// Lets the user define a named copy format using `{r}`, `{g}` and `{b}`
+/// placeholders, then save it as a new custom format.
+struct FormatEditorView: View {
+    
+    let onSave: (String, String) -> Void
+    var savedColor: SavedColor
+    
+    @Environment(\.dismiss) private var dismiss
+    
+    @State private var name: String = ""
+    @State private var template: String = "{r}, {g}, {b}"
+    @State private var isPreviewVisible: Bool = false
+    @FocusState private var isTemplateFocused: Bool
+    
+    private var canSave: Bool {
+        !name.trimmingCharacters(in: .whitespaces).isEmpty
+            && !template.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+    
+    /// Live preview of the template with a sample color substituted in
+    private var preview: String {
+        template
+            .replacingOccurrences(of: "{r}", with: String(format: "%.3f", savedColor.red))
+            .replacingOccurrences(of: "{g}", with: String(format: "%.3f", savedColor.green))
+            .replacingOccurrences(of: "{b}", with: String(format: "%.3f", savedColor.blue))
+    }
+    
+    var body: some View {
+        
+        NavigationStack {
+        VStack(spacing: 20) {
+            
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Name")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                
+                TextField("My format", text: $name)
+                    .textFieldStyle(.plain)
+            }
+            .safeAreaPadding(.top)
+            
+            if !isPreviewVisible{
+                VStack(alignment: .leading, spacing: 4) {
+                    
+                    HStack{
+                        Text("Use {r}, {g} and {b} for the red, green and blue values.")
+                            .foregroundStyle(.secondary)
+                        
+                        Spacer()
+                        
+                        Button(){
+                            isPreviewVisible = true
+                        } label: {
+                            Text("Preview")
+                        }
+                    }
+                    .font(.caption)
+                    
+                    TextEditor(text: $template)
+                        .scrollContentBackground(.hidden)
+                        .font(.system(.body, design: .monospaced))
+                        .focused($isTemplateFocused)
+                        .frame(maxHeight: .infinity, alignment: .init(horizontal: .leading, vertical: .top))
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack{
+                        Text("Preview")
+                            .foregroundStyle(.secondary)
+                        
+                        Spacer()
+                        
+                        Button(){
+                            isPreviewVisible = false
+                        } label: {
+                            Text("Edit")
+                        }
+                    }
+                    .font(.caption)
+                    
+                    Text(preview.isEmpty ? "Preview" : preview)
+                        .textFieldStyle(.plain)
+                        .font(.system(.body, design: .monospaced))
+                        .textSelection(.enabled)
+                        .frame(maxHeight: .infinity, alignment: .init(horizontal: .leading, vertical: .top))
+                }
+            }
+        }
+        .padding()
+        .navigationTitle("Custom Format")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            #if os(iOS)
+            // Top-left button
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") {
+                    dismiss()
+                }
+            }
+            
+            // Top-right button
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    onSave(
+                        name.trimmingCharacters(in: .whitespaces),
+                        template
+                    )
+                    dismiss()
+                }
+                .disabled(!canSave)
+            }
+            #else
+            // macOS doesn't support the cancellation/confirmation placements
+            ToolbarItem(placement: .primaryAction) {
+                Button("Save") {
+                    onSave(
+                        name.trimmingCharacters(in: .whitespaces),
+                        template
+                    )
+                    dismiss()
+                }
+                .disabled(!canSave)
+            }
+            #endif
+        }
         }
     }
 }
