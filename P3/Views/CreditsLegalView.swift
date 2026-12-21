@@ -9,11 +9,50 @@ import SwiftUI
 
 struct CreditsLegalView: View {
     
+    var deviceModel: String {
+        var systemInfo = utsname()
+        uname(&systemInfo)
+        let machineMirror = Mirror(reflecting: systemInfo.machine)
+        return machineMirror.children.reduce("") { identifier, element in
+            guard let value = element.value as? Int8, value != 0 else { return identifier }
+            return identifier + String(UnicodeScalar(UInt8(value)))
+        }
+    }
+    
+    var diagnosticsString: String {
+        """
+        
+        --- Device Info ---
+        App: p3 \(appVersion)
+        OS: \(UIDevice.current.systemName) \(UIDevice.current.systemVersion)
+        Model: \(deviceModel)
+        """
+    }
+    
+    var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
+    }
+    
+    var Subject: String {
+        "P3 Feedback \(appVersion)"
+    }
+    
+    func feedbackURL() -> URL? {
+        let Subject = Subject.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let body = diagnosticsString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        return URL(string: "mailto:hubert@poke.com?subject=\(Subject)&body=\(body)")
+    }
+    
+    
     @State private var showShakeSheet = false
     @Binding var EDR: Double
+    @Environment(\.openURL) private var openURL
     
     var body: some View {
         VStack() {
+            
+            Spacer()
+            
             Bundle.main.appIcon
                 .resizable()
                 .scaledToFit()
@@ -48,6 +87,22 @@ struct CreditsLegalView: View {
                 }
             }
             .padding(.horizontal, 32)
+            
+            Spacer()
+            
+            Button() {
+                guard let url = feedbackURL() else { return }
+                
+                openURL(url)
+                
+                print(url)
+            } label: {
+                Text("Share Feedback")
+                Image(systemName: "exclamationmark.bubble")
+            }
+            
+            Text("Version \(appVersion)")
+                
         }
         .onShake {
             showShakeSheet = true
