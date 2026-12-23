@@ -19,10 +19,13 @@ struct SavedColorsView: View {
     @Binding var g: Double
     @Binding var b: Double
     @Binding var EDR: Double
+    @Binding var isEDR: Bool
+    @Binding var hasShownEDRInfo: Bool
     
     @State private var selectedColor: SavedColor?
     @State private var selectedDetent: PresentationDetent = .medium
     @State private var isCreditsLegalPresent: Bool = false
+    @State private var isSettingsPresent: Bool = false
 
     /// Favorites first, then newest first within each group
     private var sortedColors: [SavedColor] {
@@ -38,9 +41,15 @@ struct SavedColorsView: View {
         VStack{
             List {
                 ForEach(sortedColors) { saved in
-                    Button {
-                        // Assign the tapped item to trigger the sheet
-                        selectedColor = saved
+                    DisclosureGroup {
+                        ColorDetailView(
+                            savedColor: saved,
+                            r: $r,
+                            g: $g,
+                            b: $b
+                        )
+                        .listRowInsets(EdgeInsets())
+                        .padding(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 20))
                     } label: {
                         HStack {
                             Image(systemName: saved.isFavorite ? "star.fill" : "circle.fill")
@@ -63,9 +72,6 @@ struct SavedColorsView: View {
                             }
                             
                             Spacer()
-                            
-                            Image(systemName: "chevron.forward")
-                                .opacity(0.5)
                         }
                         .contentShape(Rectangle())
                         
@@ -74,29 +80,51 @@ struct SavedColorsView: View {
                     .buttonStyle(.plain)
                 }
                 .onDelete(perform: deleteTask)
+                
+                Section{
+                    
+                    Button {
+                        isSettingsPresent = true
+                    } label: {
+                        HStack{
+                            Image(systemName: "gear.circle")
+                            Text("Settings")
+                            
+                            Spacer()
+                            
+                            Image(systemName: "chevron.forward")
+                                .opacity(0.5)
+                        }
+                        .foregroundStyle(Color.primary)
+                    }
+                    .sheet(isPresented: $isSettingsPresent) {
+                        SettingsView(EDR: $EDR, isEDR: $isEDR, hasShownEDRInfo: $hasShownEDRInfo)
+                            .presentationDetents([.medium, .large])
+                            .presentationDragIndicator(.visible)
+                    }
+                    
+                    Button {
+                        isCreditsLegalPresent = true
+                    } label: {
+                        HStack{
+                            Image(systemName: "info.circle")
+                            Text("Credits & Legal")
+                            
+                            Spacer()
+                            
+                            Image(systemName: "chevron.forward")
+                                .opacity(0.5)
+                                .foregroundStyle(Color.primary)
+                            
+                        }
+                    }
+                    .sheet(isPresented: $isCreditsLegalPresent) {
+                        CreditsLegalView(EDR: $EDR)
+                            .presentationDragIndicator(.visible)
+                    }
+                }
             }
-            .backgroundStyle(Color.white)
-            
-            Button {
-                isCreditsLegalPresent = true
-            } label: {
-                Image(systemName: "info.circle")
-                Text("Credits & Legal")
-            }
-            .sheet(isPresented: $isCreditsLegalPresent) {
-                CreditsLegalView(EDR: $EDR)
-                    .presentationDragIndicator(.visible)
-            }
-        }
-        .sheet(item: $selectedColor, onDismiss: {
-            // Reset back to .medium so the next tap always opens at half-height
-            selectedDetent = .medium
-        }) { color in
-            ColorDetailView(
-                savedColor: color,
-                selectedDetent: $selectedDetent
-            )
-            .presentationDetents([.medium, .large], selection: $selectedDetent)
+            .backgroundStyle(Color.primary)
         }
         
     }
@@ -112,7 +140,11 @@ struct SavedColorsView: View {
 
 struct ColorDetailView: View {
     @Bindable var savedColor: SavedColor
-    @Binding var selectedDetent: PresentationDetent
+
+    // Bindings to the main view's color values, so a tap can load the saved color
+    @Binding var r: Double
+    @Binding var g: Double
+    @Binding var b: Double
 
     @State private var isEditing = false
     @FocusState private var isNoteFocused: Bool
@@ -124,94 +156,94 @@ struct ColorDetailView: View {
             RoundedRectangle(cornerRadius: 32, style: .continuous)
                 .fill(Color(edrDisplayP3: savedColor.red, green: savedColor.green, blue: savedColor.blue))
                 .aspectRatio(sqrt(2), contentMode: .fit)
-                .padding(.horizontal)
                 .padding(.top)
-
-            HStack {
-                Text(formattedComponent(savedColor.red))
-                Spacer()
-                Text(formattedComponent(savedColor.green))
-                Spacer()
-                Text(formattedComponent(savedColor.blue))
-                
-            }
-            .font(.system(size: 15, weight: .semibold, design: .monospaced))
-            .padding(.horizontal, 48)
+                .onTapGesture {
+                    // Load this saved color into the P3View preview
+                    r = savedColor.red
+                    g = savedColor.green
+                    b = savedColor.blue
+                }
             
-            VStack(alignment: .leading, spacing: 8) {
-                
-                Divider()
-                
+            VStack(){
                 HStack {
-                    
-                    Text("Copy as:")
-                    
+                    Text(formattedComponent(savedColor.red))
                     Spacer()
+                    Text(formattedComponent(savedColor.green))
+                    Spacer()
+                    Text(formattedComponent(savedColor.blue))
                     
-                    CopyButton(savedColor: savedColor)
                 }
-                .font(.system(size: 16))
-                .padding(.bottom, 4)
+                .font(.system(size: 15, weight: .semibold, design: .monospaced))
                 
-                Divider()
-                
-                HStack {
-                    Text("Note")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 8) {
                     
-                    Spacer()
+                    Divider()
                     
-                    Button(isEditing ? "Done" : "Edit") {
-                        withAnimation(Animation.easeInOut(duration: expandAnimDuration)) {
-                            isEditing.toggle()
+                    HStack {
+                        
+                        Text("Copy as:")
+                        
+                        Spacer()
+                        
+                        CopyButton(savedColor: savedColor)
+                    }
+                    .font(.system(size: 16))
+                    .padding(.bottom, 4)
+                    
+                    Divider()
+                    
+                    HStack {
+                        Text("Note")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        
+                        Spacer()
+                        
+                        Button(isEditing ? "Done" : "Edit") {
+                            withAnimation(Animation.easeInOut(duration: expandAnimDuration)) {
+                                isEditing.toggle()
+                            }
                         }
+                        .font(.subheadline.weight(.medium))
                     }
-                    .font(.subheadline.weight(.medium))
-                }
-                
-                // Single element: plain style + matching typography so layout never shifts
-                HStack{
-                    TextField("No note", text: $savedColor.note, axis: .vertical)
-                        .textFieldStyle(.plain)
-                        .font(.body)
-                        .foregroundStyle(
-                            savedColor.note.isEmpty && !isEditing ? .secondary : .primary
-                        )
-                        .focused($isNoteFocused)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     
-                    Button {
-                        savedColor.isFavorite.toggle()
-                    } label: {
-                        Image(systemName: savedColor.isFavorite ? "star.fill" : "star")
+                    // Single element: plain style + matching typography so layout never shifts
+                    HStack{
+                        TextField("No note", text: $savedColor.note, axis: .vertical)
+                            .textFieldStyle(.plain)
+                            .font(.body)
+                            .foregroundStyle(
+                                savedColor.note.isEmpty && !isEditing ? .secondary : .primary
+                            )
+                            .focused($isNoteFocused)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        
+                        Button {
+                            savedColor.isFavorite.toggle()
+                        } label: {
+                            Image(systemName: savedColor.isFavorite ? "star.fill" : "star")
+                        }
+                        .foregroundStyle(savedColor.isFavorite ? Color(edrDisplayP3: savedColor.red, green: savedColor.green, blue: savedColor.blue) : Color.primary)
                     }
-                    .foregroundStyle(savedColor.isFavorite ? Color(edrDisplayP3: savedColor.red, green: savedColor.green, blue: savedColor.blue) : Color.primary)
                 }
-            }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 32)
+                
+            }
+            .padding(.horizontal, 16)
+            RoundedRectangle(cornerRadius: 12)
+                
 
             Spacer(minLength: 0)
         }
-        .animation(.easeInOut(duration: expandAnimDuration), value: selectedDetent)
         .onChange(of: isEditing) { _, editing in
             isNoteFocused = editing
-            selectedDetent = .large
         }
-        .onChange(of: isNoteFocused) { _, focused in
-            isEditing = focused
-            selectedDetent = .large
-        }
-        .onChange(of: selectedDetent == .large) { _, expanded in
-            if !expanded {
-                isEditing = false
-                isNoteFocused = false
-            } else if expanded {
-                isEditing = true
-                isNoteFocused = true
-            }
-        }
+//        .onChange(of: selectedDetent == .large) { _, expanded in
+//            if !expanded {
+//                isEditing = false
+//                isNoteFocused = false
+//            }
+//        }
     }
 }
 
@@ -309,7 +341,7 @@ struct CopyButton: View {
                 format = formatBeforeCustom
             }
         }) { _ in
-            FormatEditorView(
+            TemplateEditorView(
                 onSave: { name, template in
                     saveCustomFormat(name: name, template: template)
                 },
@@ -345,11 +377,11 @@ private struct EditorToken: Identifiable {
     let id = UUID()
 }
 
-// MARK: FormatEditorView
+// MARK: TemplateEditorView
 
 /// Lets the user define a named copy format using `{r}`, `{g}` and `{b}`
 /// placeholders, then save it as a new custom format.
-struct FormatEditorView: View {
+struct TemplateEditorView: View {
     
     let onSave: (String, String) -> Void
     var savedColor: SavedColor
@@ -519,7 +551,7 @@ extension Bundle {
 
 
 #Preview {
-    ContentView(r: .constant(1.0), g: .constant(0.8), b: .constant(0.0), EDR: .constant(2.0))
+    ContentView(isFullScreen: .constant(false), r: .constant(1.0), g: .constant(0.8), b: .constant(0.0), EDR: .constant(2.0))
         .modelContainer(for: SavedColor.self, inMemory: true)
 }
 
