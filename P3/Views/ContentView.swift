@@ -37,17 +37,14 @@ struct ContentView: View {
     @Binding var g: Double
     @Binding var b: Double
     @Binding var EDR: Double
-
+    @Binding var isMenuBarExtra: Bool
+    
     var body: some View {
-        P3View(focusedField: $focusedField, isFullScreen: $isFullScreen, r: $r, g: $g, b: $b, EDR: $EDR)
+        P3View(focusedField: $focusedField, isFullScreen: $isFullScreen, r: $r, g: $g, b: $b, EDR: $EDR, isMenuBarExtra: $isMenuBarExtra)
             .hidesTabBar(isFullScreen)
-        #if os(iOS)
+            #if os(iOS)
             .statusBarHidden(true)
-        #endif
+            #endif
+            
     }
-}
-
-#Preview {
-    ContentView(isFullScreen: .constant(false), r: .constant(1.0), g: .constant(0.8), b: .constant(0.0), EDR: .constant(2.0))
-        .modelContainer(for: SavedColor.self, inMemory: true)
 }

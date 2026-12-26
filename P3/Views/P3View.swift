@@ -55,6 +55,66 @@ enum SliderDetent {
     }
 }
 
+// MARK: - SavedColorsPresentation
+
+/// Presents the saved colors list.
+/// - macOS: narrow windows (below `compactWidthThreshold`) push a `navigationDestination`; wider windows get an inspector.
+/// - iPadOS: uses `.inspector`, which adapts between a sheet and a trailing column.
+/// - iPhone: always gets a sheet.
+private struct SavedColorsPresentation: ViewModifier {
+    /// Below this window width, the compact presentation (`navigationDestination` on macOS) is used instead of the inspector.
+    private static let compactWidthThreshold: CGFloat = 580
+
+    @Binding var showList: Bool
+    @Binding var r: Double
+    @Binding var g: Double
+    @Binding var b: Double
+    @Binding var EDR: Double
+    @Binding var isEDR: Bool
+    @Binding var hasShownEDRInfo: Bool
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            // iPad: .inspector automatically adapts between a sheet in compact widths
+            // and a trailing inspector column in regular widths.
+            content
+                .inspector(isPresented: $showList) {
+                    SavedColorsView(r: $r, g: $g, b: $b, EDR: $EDR, isEDR: $isEDR, hasShownEDRInfo: $hasShownEDRInfo, showList: $showList)
+                        .inspectorColumnWidth(min: 280, ideal: 320, max: 400)
+                }
+        } else {
+            // iPhone: always present the list in a sheet.
+            content
+                .sheet(isPresented: $showList) {
+                    SavedColorsView(r: $r, g: $g, b: $b, EDR: $EDR, isEDR: $isEDR, hasShownEDRInfo: $hasShownEDRInfo, showList: $showList)
+                        .presentationDetents([.medium, .large])
+                }
+        }
+        #elseif os(macOS)
+        GeometryReader { proxy in
+            if proxy.size.width < Self.compactWidthThreshold {
+                // Narrow: push the saved colors list via navigationDestination.
+                // Wrapped in NavigationStack because P3View has no outer stack.
+                NavigationStack {
+                    content
+                        .navigationDestination(isPresented: $showList) {
+                            SavedColorsView(r: $r, g: $g, b: $b, EDR: $EDR, isEDR: $isEDR, hasShownEDRInfo: $hasShownEDRInfo, showList: $showList)
+                        }
+                }
+            } else {
+                // Wide: present the list in an inspector.
+                content
+                    .inspector(isPresented: $showList) {
+                        SavedColorsView(r: $r, g: $g, b: $b, EDR: $EDR, isEDR: $isEDR, hasShownEDRInfo: $hasShownEDRInfo, showList: $showList)
+                            .inspectorColumnWidth(min: 280, ideal: 320, max: 400)
+                    }
+            }
+        }
+        #endif
+    }
+}
+
 // MARK: - P3View
 
 struct P3View: View {
@@ -69,6 +129,7 @@ struct P3View: View {
     @Binding var g: Double
     @Binding var b: Double
     @Binding var EDR: Double
+    @Binding var isMenuBarExtra: Bool
     
     @State private var sliderDetent: SliderDetent = .none
     @State private var showList: Bool = false
@@ -113,9 +174,6 @@ struct P3View: View {
                     #if os(iOS)
                     .padding(.horizontal, 24)
                     .safeAreaPadding(orientation.isLandscape ? .top : .horizontal)
-                    #endif
-                    #if os(macOS)
-                    .safeAreaPadding()
                     #endif
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
                     
@@ -175,20 +233,45 @@ struct P3View: View {
                 #endif
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 .frame(maxWidth: 450, maxHeight: .infinity)
+                #if os(macOS)
+                .overlay{
+                    VStack{
+                        HStack{
+                            Button{
+                                // Inline sampler call: local funcs are not allowed
+                                // inside a ViewBuilder branch.
+                                NSColorSampler().show { sampledColor in
+                                    guard let p3NSColor = sampledColor?.usingColorSpace(.displayP3) else { return }
+                                    
+                                    r = p3NSColor.redComponent
+                                    g = p3NSColor.greenComponent
+                                    b = p3NSColor.blueComponent
+                                }
+                            } label: {
+                                Text("\(Image(systemName: "eyedropper.halffull"))").font(.title)
+                                    .contrastingStyle(contrastingColor)
+                            }
+                            .buttonStyle(.borderless)
+                            .safeAreaPadding()
+                            
+                            Spacer()
+                        }
+                        Spacer()
+                    }
+                }
+                #endif
             }
         }
         .buttonStyle(.plain)
-        #if os(iOS)
-        .sheet(isPresented: $showList) {
-            SavedColorsView(r: $r, g: $g, b: $b, EDR: $EDR, isEDR: $isEDR, hasShownEDRInfo: $hasShownEDRInfo)
-                .presentationDetents([.medium, .large])
-        }
-        #elseif os(macOS)
-        .inspector(isPresented: $showList) {
-            SavedColorsView(r: $r, g: $g, b: $b, EDR: $EDR, isEDR: $isEDR, hasShownEDRInfo: $hasShownEDRInfo)
-                .inspectorColumnWidth(min: 280, ideal: 320, max: 400)
-        }
-        #endif
+        .modifier(SavedColorsPresentation(
+            showList: $showList,
+            r: $r,
+            g: $g,
+            b: $b,
+            EDR: $EDR,
+            isEDR: $isEDR,
+            hasShownEDRInfo: $hasShownEDRInfo
+        ))
         .onChange(of: isEDR) { _, enabled in
             if enabled {
                 // Show the explainer popup the first time HDR is enabled
@@ -214,6 +297,8 @@ struct P3View: View {
             Text("Values above 1.0 exceed standard display white. Actual luminance is non-deterministic and scales dynamically. Colors may clip or shift depending on device conditions")
         }
     }
+    
+    
 }
 
 
@@ -291,7 +376,6 @@ struct TopControlBar: View {
                 
                 Spacer()
             }
-            #endif
             
             // Only visible while at least one super-secret setting
             // differs from its factory default
@@ -315,6 +399,7 @@ struct TopControlBar: View {
                 .padding(-16)
                 .transition(.opacity)
             }
+            #endif
         }
     }
 }
@@ -324,6 +409,7 @@ struct TopControlBar: View {
 
 struct ColorControlBar: View {
     @Environment(\.modelContext) private var modelContext
+    @StateObject private var settings = SettingsMonitor()
 
     @Binding var r: Double
     @Binding var g: Double
@@ -369,10 +455,10 @@ struct ColorControlBar: View {
                     .contentTransition(.symbolEffect(.replace))
                     .contrastingStyle(contrastingColor)
                     .font(.system(size: 24))
-                    .padding(16)
-                    .contentShape(Rectangle())
-                    .padding(-16)
             }
+            .padding(16)
+            .contentShape(Rectangle())
+            .padding(-16)
             .disabled(isColorSaved)
             .sensoryFeedback(.success, trigger: isColorSaved)
 
@@ -385,15 +471,56 @@ struct ColorControlBar: View {
                 Text(sliderDetent.label)
                     .font(.system(size: 12, weight: .bold, design: .monospaced))
                     .contrastingStyle(contrastingColor)
-                    .padding(16)
-                    .contentShape(Rectangle())
-                    .padding(-16)
             }
+            .padding(16)
+            .contentShape(Rectangle())
+            .padding(-16)
             .selectionFeedback(trigger: sliderDetent)
             
             #if os(macOS)
+            
             HStack {
+                // Only visible while at least one super-secret setting
+                // differs from its factory default
+                if settings.isModified {
+                    Spacer()
+                    Button {
+                        withAnimation(.easeInOut(duration: edrAnimDuration)) {
+                            Settings.resetAll()
+                        }
+                    } label: {
+                        Text("RESET")
+                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                            .fontWidth(.expanded)
+                            .foregroundStyle(Color.red)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(contrastingColor.opacity(contrastingColor == .black ? 0.75 : 1.0), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .padding(16)
+                    .contentShape(Rectangle())
+                    .padding(-16)
+                    .accessibilityLabel("Reset super secret settings")
+                    .transition(.opacity)
+                }
+                
                 Spacer()
+                
+                if(hasShownEDRInfo == true){
+                    Button{
+                        withAnimation(.easeInOut(duration: edrAnimDuration)) {
+                            hasShownEDRInfo = false
+                            isEDR = false
+                        }
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .contrastingStyle(contrastingColor)
+                    }
+                    .padding(16)
+                    .contentShape(Rectangle())
+                    .padding(-16)
+                }
                 
                 Button{
                     if(hasShownEDRInfo == true){
@@ -412,28 +539,12 @@ struct ColorControlBar: View {
                                 .scaleEffect(x: !isEDR ? 1 : 0, anchor: .leading)
                         }
                         .contrastingStyle(contrastingColor)
-                        .padding(16)
-                        .contentShape(Rectangle())
-                        .padding(-16)
                 }
                 .selectionFeedback(trigger: isEDR)
+                .padding(16)
+                .contentShape(Rectangle())
+                .padding(-16)
                 
-                if(hasShownEDRInfo == true){
-                    Button{
-                        withAnimation(.easeInOut(duration: edrAnimDuration)) {
-                            hasShownEDRInfo = false
-                            isEDR = false
-                        }
-                    } label: {
-                        Image(systemName: "arrow.counterclockwise")
-                            .font(.system(size: 12, weight: .regular))
-                            .contrastingStyle(contrastingColor)
-                    }
-                    .padding(16)
-                    .contentShape(Rectangle())
-                    .padding(-16)
-                    .padding(.horizontal, 8)
-                }
                 
             }
             #endif
@@ -447,20 +558,14 @@ struct ColorControlBar: View {
                 Image(systemName: "paintpalette")
                     .font(.system(size: 24))
                     .contrastingStyle(contrastingColor)
-                    .padding(16)
-                    .contentShape(Rectangle())
-                    .padding(-16)
             }
+            .padding(16)
+            .contentShape(Rectangle())
+            .padding(-16)
             .selectionFeedback(trigger: showList) { _, newValue in
                 newValue
             }
-//            #if os(macOS)
-//            .popover(isPresented: $showList) {
-//                SavedColorsView(r: $r, g: $g, b: $b, EDR: $EDR, isEDR: $isEDR, hasShownEDRInfo: $hasShownEDRInfo)
-//            }
-//            #endif
         }
-        .padding(.horizontal)
     }
 }
 
@@ -507,16 +612,12 @@ struct NativeColorRow: View {
     var body: some View {
         HStack(spacing: 14) {
             if let step {
-                Slider(value: sliderBinding, in: 0.0...maxValue, step: step) {
-                    Text("Value")
-                }
+                Slider(value: sliderBinding, in: 0.0...maxValue, step: step)
                 #if os(iOS)
                 .tint(Color.white)
                 #endif
             } else {
-                Slider(value: sliderBinding, in: 0.0...maxValue) {
-                    Text("Value")
-                }
+                Slider(value: sliderBinding, in: 0.0...maxValue)
                 #if os(iOS)
                 .tint(Color.white)
                 #endif
@@ -576,9 +677,4 @@ private extension View {
         #endif
     }
     
-}
-
-#Preview {
-    ContentView(isFullScreen: .constant(false), r: .constant(1.0), g: .constant(0.8), b: .constant(0.0), EDR: .constant(2.0))
-        .modelContainer(for: SavedColor.self, inMemory: true)
 }

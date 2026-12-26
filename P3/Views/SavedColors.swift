@@ -21,11 +21,13 @@ struct SavedColorsView: View {
     @Binding var EDR: Double
     @Binding var isEDR: Bool
     @Binding var hasShownEDRInfo: Bool
+    @Binding var showList: Bool
     
     @State private var selectedColor: SavedColor?
     @State private var selectedDetent: PresentationDetent = .medium
     @State private var isCreditsLegalPresent: Bool = false
     @State private var isSettingsPresent: Bool = false
+    @State private var isSuperSecretSettingsPresent: Bool = false
 
     /// Favorites first, then newest first within each group
     private var sortedColors: [SavedColor] {
@@ -38,24 +40,30 @@ struct SavedColorsView: View {
     }
 
     var body: some View {
-        VStack{
-            List {
+        NavigationStack{
+            Form {
                 ForEach(sortedColors) { saved in
                     DisclosureGroup {
-                        ColorDetailView(
-                            savedColor: saved,
-                            r: $r,
-                            g: $g,
-                            b: $b
-                        )
-                        .listRowInsets(EdgeInsets())
-                        .padding(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 20))
+                        withAnimation {
+                            ColorDetailView(
+                                savedColor: saved,
+                                r: $r,
+                                g: $g,
+                                b: $b
+                            )
+                            .listRowInsets(EdgeInsets())
+                            #if os(iOS)
+                            .padding(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 20))
+                            #elseif os(macOS)
+                            .ignoresSafeArea()
+                            #endif
+                        }
                     } label: {
                         HStack {
                             Image(systemName: saved.isFavorite ? "star.fill" : "circle.fill")
                                 .foregroundStyle(Color(edrDisplayP3: saved.red,
-                                            green: saved.green,
-                                            blue: saved.blue))
+                                                       green: saved.green,
+                                                       blue: saved.blue))
                                 .frame(width: 16, height: 16)
                             
                             VStack(alignment: .leading, spacing: 3) {
@@ -83,48 +91,40 @@ struct SavedColorsView: View {
                 
                 Section{
                     
-                    Button {
+                    #if os(macOS)
+                    DisclosureGroup {
+                        withAnimation {
+                            SettingsView(EDR: $EDR, isEDR: $isEDR, hasShownEDRInfo: $hasShownEDRInfo, isSuperSecretSettingsPresent: $isSuperSecretSettingsPresent)
+                        }
+                    } label: {
+                        HStack{
+                            Image(systemName: "gear.circle")
+                            Text("Settings")
+                        }
+                        .foregroundStyle(Color.primary)
+                    }
+                    .buttonStyle(.plain)
+                    #elseif os(iOS)
+                    Button() {
                         isSettingsPresent = true
                     } label: {
                         HStack{
                             Image(systemName: "gear.circle")
                             Text("Settings")
-                            
-                            Spacer()
-                            
-                            Image(systemName: "chevron.forward")
-                                .opacity(0.5)
                         }
                         .foregroundStyle(Color.primary)
                     }
-                    .sheet(isPresented: $isSettingsPresent) {
-                        SettingsView(EDR: $EDR, isEDR: $isEDR, hasShownEDRInfo: $hasShownEDRInfo)
-                            .presentationDetents([.medium, .large])
-                            .presentationDragIndicator(.visible)
-                    }
-                    
-                    Button {
-                        isCreditsLegalPresent = true
-                    } label: {
-                        HStack{
-                            Image(systemName: "info.circle")
-                            Text("Credits & Legal")
-                            
-                            Spacer()
-                            
-                            Image(systemName: "chevron.forward")
-                                .opacity(0.5)
-                                .foregroundStyle(Color.primary)
-                            
-                        }
-                    }
-                    .sheet(isPresented: $isCreditsLegalPresent) {
-                        CreditsLegalView(EDR: $EDR)
-                            .presentationDragIndicator(.visible)
-                    }
+                    .buttonStyle(.plain)
+                    #endif
                 }
             }
-            .backgroundStyle(Color.primary)
+            .formStyle(.grouped)
+            .navigationDestination(isPresented: $isSettingsPresent) {
+                // isStandalone: false — this NavigationStack above hosts both
+                // SettingsView and its SuperSecretSettings destination, so the
+                // inner stack isn't created (nested stacks are broken on macOS).
+                SettingsView(EDR: $EDR, isEDR: $isEDR, hasShownEDRInfo: $hasShownEDRInfo, isSuperSecretSettingsPresent: $isSuperSecretSettingsPresent, isStandalone: false)
+            }
         }
         
     }
@@ -230,7 +230,6 @@ struct ColorDetailView: View {
                 
             }
             .padding(.horizontal, 16)
-            RoundedRectangle(cornerRadius: 12)
                 
 
             Spacer(minLength: 0)
@@ -514,14 +513,16 @@ struct TemplateEditorView: View {
 // MARK: FormatEditorView
 
 struct FormatEditorView: View {
-    
+    @Binding var template: String
+    @FocusState private var isFocused: Bool
+
     var body: some View {
         VStack(spacing: 16) {
-            TextField("No note", text: CopyFormat.custom, axis: .vertical)
+            TextField("No note", text: $template, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.body)
                 .foregroundStyle(.primary)
-                .focused(CopyFormat.custom)
+                .focused($isFocused)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -564,10 +565,3 @@ extension Bundle {
         #endif
     }
 }
-
-
-#Preview {
-    ContentView(isFullScreen: .constant(false), r: .constant(1.0), g: .constant(0.8), b: .constant(0.0), EDR: .constant(2.0))
-        .modelContainer(for: SavedColor.self, inMemory: true)
-}
-

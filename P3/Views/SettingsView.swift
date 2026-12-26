@@ -13,12 +13,18 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.customCopyFormats) private var customFormatsJSON: String = ""
     @StateObject private var settings = SettingsMonitor()
     
-    @State var isSuperSecretSettingsPresent: Bool = false
     @State var isAlertPresented: Bool = false
     
     @Binding var EDR: Double
     @Binding var isEDR: Bool
     @Binding var hasShownEDRInfo: Bool
+    @Binding var isSuperSecretSettingsPresent: Bool
+    
+    /// Wraps the content in its own NavigationStack when presented standalone.
+    /// Pass `false` when the caller already provides an enclosing
+    /// NavigationStack — nested stacks are unreliable on macOS, and the
+    /// navigationDestination below must register on the outer stack instead.
+    var isStandalone: Bool = true
     
     private var customFormats: [CopyFormat] {
         guard let data = customFormatsJSON.data(using: .utf8),
@@ -36,6 +42,10 @@ struct SettingsView: View {
            let json = String(data: data, encoding: .utf8) {
             customFormatsJSON = json
         }
+    }
+    
+    var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
     }
     
     private func addCustomFormat(name: String, template: String) {
@@ -64,61 +74,105 @@ struct SettingsView: View {
     }
     
     var body: some View {
-        NavigationStack {
-            VStack {
-                List {
-                    Section("Copy Formats") {
-                        ForEach(allFormats) { template in
-                            DisclosureGroup {
-                                InlineTemplateEditorView(
-                                    format: template,
-                                    onSave: { name, newTemplate in
-                                        updateCustomFormat(id: template.id, name: name, template: newTemplate)
-                                    },
-                                    onDelete: {
-                                        deleteCustomFormat(id: template.id)
-                                    }
-                                )
-                            } label: {
-                                Text(template.name)
-                            }
-                        }
-                        
+        if isStandalone {
+            NavigationStack {
+                settingsContent
+            }
+        } else {
+            settingsContent
+        }
+    }
+    
+    private var settingsContent: some View {
+        VStack {
+            settingsFormContent
+                .formStyle(.grouped)
+        }
+        .alert("Reset All Settings?", isPresented: $isAlertPresented) {
+            Button("OK", role: .destructive) {
+                withAnimation(.easeInOut(duration: edrAnimDuration)) {
+                    Settings.resetAll()
+                }
+            }
+        }
+        .navigationTitle("Settings")
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .navigationDestination(isPresented: $isSuperSecretSettingsPresent) {
+            SuperSecretSettingsView(EDR: $EDR)
+        }
+    }
+
+    @ViewBuilder
+    private var settingsFormContent: some View {
+        Form {
+            Section() {
+                DisclosureGroup {
+                    ForEach(allFormats) { template in
                         DisclosureGroup {
-                            NewTemplateEditorView { name, template in
-                                addCustomFormat(name: name, template: template)
-                            }
+                            InlineTemplateEditorView(
+                                format: template,
+                                onSave: { name, newTemplate in
+                                    updateCustomFormat(id: template.id, name: name, template: newTemplate)
+                                },
+                                onDelete: {
+                                    deleteCustomFormat(id: template.id)
+                                }
+                            )
                         } label: {
-                            Label("New Format", systemImage: "plus")
+                            Text(template.name)
                         }
+                        .padding(.vertical, 2)
+                        .buttonStyle(.plain)
                     }
-                    Section ("Danger Zone"){
-                        Button("Super Secret Settings") {
-                            isSuperSecretSettingsPresent.toggle()
+                    .padding(.top, 2)
+                    
+                    DisclosureGroup {
+                        NewTemplateEditorView { name, template in
+                            addCustomFormat(name: name, template: template)
                         }
-                        
-                        Button("Reset All Settings") {
-                            isAlertPresented.toggle()
-                        }
+                    } label: {
+                        Text("New Format")
                     }
-                    .foregroundStyle(Color.red)
+                    .buttonStyle(.plain)
+                } label: {
+                    HStack{
+                        Text("Manage Formats")
+                    }
                 }
-                .alert("Reset All Settings?", isPresented: $isAlertPresented) {
-                    Button("OK", role: .destructive) {
-                        withAnimation(.easeInOut(duration: edrAnimDuration)) {
-                            Settings.resetAll()
-                        }
-                    }
+                .buttonStyle(.plain)
+                
+                DisclosureGroup(){
+                    CreditsLegalView(EDR: $EDR)
+                        .listRowInsets(EdgeInsets())
+                        .padding(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 20))
+                } label: {
+                    Text("Credits & Legal")
                 }
+                .buttonStyle(.plain)
             }
-            .navigationTitle("Settings")
-            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .sheet(isPresented: $isSuperSecretSettingsPresent) {
-                SuperSecretSettingsView(EDR: $EDR)
+            
+            Section ("Danger Zone"){
+                Button("Super Secret Settings") {
+                    // Toggle directly: wrapping a navigationDestination's
+                    // isPresented trigger in withAnimation can silently
+                    // break the presentation (notably on macOS).
+                    isSuperSecretSettingsPresent.toggle()
+                }
+                .buttonStyle(.plain)
+                .compositingGroup()
+                
+                Button("Reset All Settings") {
+                    isAlertPresented.toggle()
+                }
+                .buttonStyle(.plain)
+                .compositingGroup()
             }
+            .foregroundStyle(Color.red)
+            
+            Text("Version \(appVersion)")
         }
     }
 }
@@ -246,5 +300,5 @@ private struct NewTemplateEditorView: View {
 }
 
 #Preview {
-    SavedColorsView(r: .constant(1.0), g: .constant(0.8), b: .constant(0.0), EDR: .constant(2.0), isEDR: .constant(false), hasShownEDRInfo: .constant(false))
+    SavedColorsView(r: .constant(1.0), g: .constant(0.8), b: .constant(0.0), EDR: .constant(2.0), isEDR: .constant(false), hasShownEDRInfo: .constant(false), showList: .constant(true))
 }

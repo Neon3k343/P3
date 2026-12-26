@@ -18,6 +18,11 @@ struct CreditsLegalView: View {
             return identifier + String(UnicodeScalar(UInt8(value)))
         }
     }
+    
+    var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
+    }
+    
     #if os(iOS)
     var diagnosticsStringiOS: String {
         """
@@ -29,10 +34,6 @@ struct CreditsLegalView: View {
         """
     }
     #endif
-    
-    var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
-    }
     
     var Subject: String {
         "P3 Feedback \(appVersion)"
@@ -63,7 +64,7 @@ struct CreditsLegalView: View {
                 .scaledToFit()
                 .frame(width: 160, height: 160)
                 .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
-                .padding(.bottom, 16)
+                .padding()
             
             Text("Created by")
                 .font(.title2)
@@ -79,19 +80,30 @@ struct CreditsLegalView: View {
             ForEach(Links.all) { link in
                 if let url = link.url {
                     Link(destination: url) {
-                        HStack {
-                            Label(link.title, systemImage: link.iconName)
-                            Spacer()
+                        VStack {
+                            HStack{
+                                HStack{
+                                    Spacer()
+                                    Image(systemName: link.iconName)
+                                    Spacer()
+                                }
+                                .frame(width: 12, height: 12, alignment: .center)
+                                Text(link.title)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             if let subtitle = link.subtitle {
                                 Text(subtitle)
                                     .foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
+                            
+                            Divider()
                         }
-                        .padding(.bottom, 8)
                     }
+                    .buttonStyle(.borderless)
                 }
             }
-            .padding(.horizontal, 32)
+            .padding(.horizontal)
             
             Spacer()
             
@@ -102,11 +114,14 @@ struct CreditsLegalView: View {
                 
                 print(url)
             } label: {
-                Text("Share Feedback")
-                Image(systemName: "exclamationmark.bubble")
+                HStack{
+                    Text("Share Feedback")
+                    Image(systemName: "exclamationmark.bubble")
+                }
+                .padding()
             }
-            
-            Text("Version \(appVersion)")
+                .buttonStyle(.plain)
+                .padding(.bottom)
                 
         }
         .onShake {

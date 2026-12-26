@@ -10,6 +10,9 @@ import SwiftData
 
 @main
 struct P3App: App {
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    #endif
     @AppStorage(SettingsKey.accentR) private var r: Double = SettingsDefaults.accentR
     @AppStorage(SettingsKey.accentG) private var g: Double = SettingsDefaults.accentG
     @AppStorage(SettingsKey.accentB) private var b: Double = SettingsDefaults.accentB
@@ -17,15 +20,24 @@ struct P3App: App {
     @AppStorage(SettingsKey.edrInfoShown) private var hasShownEDRInfo: Bool = SettingsDefaults.edrInfoShown
     @State private var isEDR: Bool = false
     @State private var isFullScreen: Bool = false
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
 
     var body: some Scene {
-        WindowGroup {
-            ContentView(isFullScreen: $isFullScreen, r: $r, g: $g, b: $b, EDR: $EDR)
+        WindowGroup(id: "main") {
+            @State var isMenuBarExtra: Bool = false
+            ContentView(isFullScreen: $isFullScreen, r: $r, g: $g, b: $b, EDR: $EDR, isMenuBarExtra: $isMenuBarExtra)
             #if os(macOS)
-            .frame(minWidth: 240, minHeight: 200)
+            .frame(minWidth: 320, minHeight: 320)
             .background(
                 WindowButtonHider(hidesButtons: isFullScreen)
             )
+            .onAppear {
+                appDelegate.onOpenMainWindow = {
+                    openWindow(id: "main")
+                }
+            }
             #endif
         }
         .modelContainer(for: SavedColor.self)
@@ -35,18 +47,70 @@ struct P3App: App {
         #endif
         #if os(macOS)
         MenuBarExtra("P3", systemImage: "eyedropper.halffull"){
-            SavedColorsView(r: $r, g: $g, b: $b, EDR: $EDR, isEDR: $isEDR, hasShownEDRInfo: $hasShownEDRInfo)
-                .frame(width: 320, height: 400)
+            @State var isMenuBarExtra: Bool = true
+            ContentView(isFullScreen: $isFullScreen, r: $r, g: $g, b: $b, EDR: $EDR, isMenuBarExtra: $isMenuBarExtra)
+                .frame(width: 320, height: 320)
         }
         .modelContainer(for: SavedColor.self)
         .menuBarExtraStyle(.window)
         #endif
+        
+        
+        
     }
     
 }
 
 #if os(macOS)
 import AppKit
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var eventMonitor: Any?
+    var onOpenMainWindow: (() -> Void)?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown]) { [weak self] event in
+            guard let self,
+                  let window = event.window,
+                  window.className.contains("NSStatusBarWindow") else {
+                return event
+            }
+
+            let menu = NSMenu()
+            let openItem = NSMenuItem(title: "Open P3", action: #selector(self.openMainWindow), keyEquivalent: "")
+            openItem.target = self
+            menu.addItem(openItem)
+
+            let quitItem = NSMenuItem(title: "Quit P3", action: #selector(self.quitApp), keyEquivalent: "q")
+            quitItem.target = self
+            menu.addItem(quitItem)
+
+            let location = window.contentView?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
+            menu.popUp(positioning: nil, at: location, in: window.contentView)
+            return nil
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if let eventMonitor {
+            NSEvent.removeMonitor(eventMonitor)
+        }
+    }
+
+    @objc private func openMainWindow() {
+        NSApp.activate(ignoringOtherApps: true)
+        onOpenMainWindow?()
+        if let window = NSApp.windows.first(where: {
+            $0.canBecomeMain && !$0.className.contains("NSStatusBar") && !$0.className.contains("MenuBarExtra")
+        }) {
+            window.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    @objc private func quitApp() {
+        NSApp.terminate(nil)
+    }
+}
 
 /// Hides the window's traffic-light buttons while in full-screen (immersive) mode.
 /// Re-applies the configuration on every update so toggles take effect immediately.
