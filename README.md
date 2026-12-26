@@ -17,7 +17,7 @@ Pick a color with the RGB sliders and watch it fill the screen. Flip on **EDR** 
 > **Note:** EDR values above `1.0` only do anything on XDR/HDR displays. On other screens they clamp to SDR white.
 
 ## Downloads
-Link to [Releases](https://github.com/neon3k343/p3/releases).
+#### Link to [Releases](https://github.com/neon3k343/p3/releases).
 
 | File | Platform | Min version |
 |---|---|---|
