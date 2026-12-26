@@ -2,9 +2,7 @@
 
 # P3
 
-A tiny, focused tool for previewing, saving and sharing **Display P3** colors on iPhone, iPad, and Mac.
-
-Pick a color with the RGB sliders and watch it fill the screen. Flip on **EDR** to push components above `1.0`, rendering brighter than SDR white on XDR/HDR displays. Save the colors you like to a palette, add notes, and come back to them later.
+### A tiny, focused tool for previewing, saving and sharing **Display P3** colors on iPhone, iPad, and Mac.
 
 ## Features
 
@@ -50,8 +48,6 @@ A free-account app can't be installed straight from the browser, you need a sign
 The script builds a Release macOS app, ad-hoc signs it, and packages `P3-1.1-macOS-universal.dmg` in the project root.
 
 ### iOS (.ipa)
-
-Unsigned build + package:
 
 ```bash
 ./scripts/make-ipa.sh
