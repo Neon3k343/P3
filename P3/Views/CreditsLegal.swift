@@ -18,8 +18,8 @@ struct CreditsLegalView: View {
             return identifier + String(UnicodeScalar(UInt8(value)))
         }
     }
-    
-    var diagnosticsString: String {
+    #if os(iOS)
+    var diagnosticsStringiOS: String {
         """
         
         --- Device Info ---
@@ -28,6 +28,7 @@ struct CreditsLegalView: View {
         Model: \(deviceModel)
         """
     }
+    #endif
     
     var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
@@ -39,7 +40,11 @@ struct CreditsLegalView: View {
     
     func feedbackURL() -> URL? {
         let Subject = Subject.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        let body = diagnosticsString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        #if os(iOS)
+        let body = diagnosticsStringiOS.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        #else
+        let body = ""
+        #endif
         return URL(string: "mailto:hubert@poke.com?subject=\(Subject)&body=\(body)")
     }
     
@@ -108,7 +113,7 @@ struct CreditsLegalView: View {
             showShakeSheet = true
         }
         .sheet(isPresented: $showShakeSheet) {
-            SuperSecretSettings(EDR: $EDR)
+            SuperSecretSettingsView(EDR: $EDR)
         }
     }
 }

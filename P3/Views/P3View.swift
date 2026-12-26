@@ -58,6 +58,10 @@ enum SliderDetent {
 // MARK: - P3View
 
 struct P3View: View {
+    #if os(iOS)
+    @State private var orientation = UIDevice.current.orientation
+    #endif
+    
     @FocusState.Binding var focusedField: ColorField?
     @Binding var isFullScreen: Bool
     
@@ -108,6 +112,7 @@ struct P3View: View {
                     )
                     #if os(iOS)
                     .padding(.horizontal, 24)
+                    .safeAreaPadding(orientation.isLandscape ? .top : .horizontal)
                     #endif
                     #if os(macOS)
                     .safeAreaPadding()
@@ -117,12 +122,18 @@ struct P3View: View {
                     Spacer()
                     
                     ColorControlBar(
-                        r: r,
-                        g: g,
-                        b: b,
+                        r: $r,
+                        g: $g,
+                        b: $b,
+                        EDR: $EDR,
                         showList: $showList,
                         sliderDetent: $sliderDetent,
                         isColorSaved: $isColorSaved,
+                        isEDR: $isEDR,
+                        hasShownEDRInfo: $hasShownEDRInfo,
+                        showEDRInfo: $showEDRInfo,
+                        fullscreenAnimDuration: $fullscreenAnimDuration,
+                        edrAnimDuration: $edrAnimDuration,
                         contrastingColor: contrastingColor
                     )
                     
@@ -167,10 +178,17 @@ struct P3View: View {
             }
         }
         .buttonStyle(.plain)
+        #if os(iOS)
         .sheet(isPresented: $showList) {
-            SavedColorsView(r: $r, g: $g, b: $b, EDR: $EDR)
+            SavedColorsView(r: $r, g: $g, b: $b, EDR: $EDR, isEDR: $isEDR, hasShownEDRInfo: $hasShownEDRInfo)
                 .presentationDetents([.medium, .large])
         }
+        #elseif os(macOS)
+        .inspector(isPresented: $showList) {
+            SavedColorsView(r: $r, g: $g, b: $b, EDR: $EDR, isEDR: $isEDR, hasShownEDRInfo: $hasShownEDRInfo)
+                .inspectorColumnWidth(min: 280, ideal: 320, max: 400)
+        }
+        #endif
         .onChange(of: isEDR) { _, enabled in
             if enabled {
                 // Show the explainer popup the first time HDR is enabled
@@ -213,6 +231,7 @@ struct TopControlBar: View {
     
     var body: some View {
         VStack {
+            #if os(iOS)
             HStack {
                 
                 Spacer()
@@ -272,6 +291,7 @@ struct TopControlBar: View {
                 
                 Spacer()
             }
+            #endif
             
             // Only visible while at least one super-secret setting
             // differs from its factory default
@@ -305,13 +325,19 @@ struct TopControlBar: View {
 struct ColorControlBar: View {
     @Environment(\.modelContext) private var modelContext
 
-    let r: Double
-    let g: Double
-    let b: Double
+    @Binding var r: Double
+    @Binding var g: Double
+    @Binding var b: Double
+    @Binding var EDR: Double
 
     @Binding var showList: Bool
     @Binding var sliderDetent: SliderDetent
     @Binding var isColorSaved: Bool
+    @Binding var isEDR: Bool
+    @Binding var hasShownEDRInfo: Bool
+    @Binding var showEDRInfo: Bool
+    @Binding var fullscreenAnimDuration: Double
+    @Binding var edrAnimDuration: Double
     let contrastingColor: Color
 
     @AppStorage(SettingsKey.saveSpringResponse) private var saveSpringResponse: Double = SettingsDefaults.saveSpringResponse
@@ -364,6 +390,53 @@ struct ColorControlBar: View {
                     .padding(-16)
             }
             .selectionFeedback(trigger: sliderDetent)
+            
+            #if os(macOS)
+            HStack {
+                Spacer()
+                
+                Button{
+                    if(hasShownEDRInfo == true){
+                        withAnimation(.easeInOut(duration: edrAnimDuration)) {
+                            isEDR.toggle()
+                        }
+                    } else {
+                        showEDRInfo = true
+                    }
+                } label: {
+                    Text("EDR")
+                        .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                        .overlay(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: 16)
+                                .frame(height: 1.5)
+                                .scaleEffect(x: !isEDR ? 1 : 0, anchor: .leading)
+                        }
+                        .contrastingStyle(contrastingColor)
+                        .padding(16)
+                        .contentShape(Rectangle())
+                        .padding(-16)
+                }
+                .selectionFeedback(trigger: isEDR)
+                
+                if(hasShownEDRInfo == true){
+                    Button{
+                        withAnimation(.easeInOut(duration: edrAnimDuration)) {
+                            hasShownEDRInfo = false
+                            isEDR = false
+                        }
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 12, weight: .regular))
+                            .contrastingStyle(contrastingColor)
+                    }
+                    .padding(16)
+                    .contentShape(Rectangle())
+                    .padding(-16)
+                    .padding(.horizontal, 8)
+                }
+                
+            }
+            #endif
 
             Spacer()
 
@@ -381,6 +454,11 @@ struct ColorControlBar: View {
             .selectionFeedback(trigger: showList) { _, newValue in
                 newValue
             }
+//            #if os(macOS)
+//            .popover(isPresented: $showList) {
+//                SavedColorsView(r: $r, g: $g, b: $b, EDR: $EDR, isEDR: $isEDR, hasShownEDRInfo: $hasShownEDRInfo)
+//            }
+//            #endif
         }
         .padding(.horizontal)
     }
@@ -501,6 +579,6 @@ private extension View {
 }
 
 #Preview {
-    ContentView(r: .constant(1.0), g: .constant(0.8), b: .constant(0.0), EDR: .constant(2.0))
+    ContentView(isFullScreen: .constant(false), r: .constant(1.0), g: .constant(0.8), b: .constant(0.0), EDR: .constant(2.0))
         .modelContainer(for: SavedColor.self, inMemory: true)
 }

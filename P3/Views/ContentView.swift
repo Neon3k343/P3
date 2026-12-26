@@ -30,7 +30,7 @@ extension View {
 // MARK: - ContentView
 
 struct ContentView: View {
-    @State private var isFullScreen: Bool = false
+    @Binding var isFullScreen: Bool
     @FocusState private var focusedField: ColorField?
     
     @Binding var r: Double
@@ -48,6 +48,6 @@ struct ContentView: View {
 }
 
 #Preview {
-    ContentView(r: .constant(1.0), g: .constant(0.8), b: .constant(0.0), EDR: .constant(2.0))
+    ContentView(isFullScreen: .constant(false), r: .constant(1.0), g: .constant(0.8), b: .constant(0.0), EDR: .constant(2.0))
         .modelContainer(for: SavedColor.self, inMemory: true)
 }

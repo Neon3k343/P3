@@ -8,7 +8,7 @@
 import SwiftUI
 
 
-struct SuperSecretSettings: View {
+struct SuperSecretSettingsView: View {
 
     @Binding var EDR: Double
 
@@ -199,5 +199,5 @@ private struct IntSettingRow: View {
 }
 
 #Preview {
-    SuperSecretSettings(EDR: .constant(2.0))
+    SuperSecretSettingsView(EDR: .constant(2.0))
 }
